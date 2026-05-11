@@ -1,0 +1,2243 @@
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPA_URL = 'https://saytfcjhaydipxhvuehv.supabase.co';
+  const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNheXRmY2poYXlkaXB4aHZ1ZWh2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0MzUxOTIsImV4cCI6MjA5NDAxMTE5Mn0.iSd7VJKU_rEY0u6bQdppSkxhcpim2N2ox4U50xRBmqA';
+  const supabase = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+</script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GWO BST — Equipment Cost Estimator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f2f5; --surface: #ffffff; --surface2: #f8f9fb; --surface3: #eef0f4;
+    --border: #e2e5eb; --border2: #d0d5de;
+    --text: #0f1724; --text2: #3d4a5c; --muted: #7a8699;
+    --accent: #1a4fad; --accent-hover: #1540900; --accent-light: #dde8f8;
+    --faw: #c0392b; --faw-bg: #fdf0ef; --faw-border: #f5c6c3;
+    --ss:  #1a56b0; --ss-bg:  #e8f0fd; --ss-border:  #b8cff7;
+    --wah: #1a7a4a; --wah-bg: #e6f5ed; --wah-border: #a3d9ba;
+    --amber: #b45309; --amber-bg: #fef3c7; --amber-border: #fcd34d;
+    --red: #b91c1c; --red-bg: #fee2e2; --red-border: #fca5a5;
+    --green: #15803d; --green-bg: #dcfce7; --green-border: #86efac;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+    --radius: 6px;
+    --sans: 'Inter', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 13px; }
+  .shell { display: grid; grid-template-rows: auto auto auto 1fr; min-height: 100vh; }
+
+  /* ── TOPBAR ── */
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; height: 56px; box-shadow: var(--shadow-sm); }
+  .topbar-brand { display:flex;align-items:center;gap:10px; }
+  .topbar-logo { width:32px;height:32px;border-radius:6px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+  .topbar-logo svg { color:#fff; }
+  .topbar-title { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
+  .topbar-title span { color: var(--accent); }
+  .topbar-divider { width:1px;height:20px;background:var(--border);flex-shrink:0; }
+  .topbar-sub { font-size:11px;color:var(--muted);font-weight:500; }
+  .topbar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .save-indicator { font-size: 11px; font-family: var(--mono); color: var(--muted); opacity: 0; transition: opacity .4s; padding: 4px 8px; background:var(--green-bg);border-radius:4px; }
+  .save-indicator.show { opacity: 1; }
+  .save-indicator.saved { color: var(--green); }
+  .clear-btn   { font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.02em;padding:6px 12px;border-radius:5px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s; }
+  .clear-btn:hover { background:#fecaca; }
+  .export-btn  { font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.02em;padding:6px 14px;border-radius:5px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s;box-shadow:var(--shadow-sm); }
+  .export-btn:hover { background:var(--surface2);border-color:var(--accent); }
+  .db-export-btn { font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.02em;padding:6px 14px;border-radius:5px;border:1px solid var(--green-border);background:var(--green-bg);color:var(--green);cursor:pointer;transition:all .15s; }
+  .db-export-btn:hover { background:#bbf7d0; }
+  .db-import-btn { font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.02em;padding:6px 14px;border-radius:5px;border:1px solid var(--amber-border);background:var(--amber-bg);color:var(--amber);cursor:pointer;transition:all .15s; }
+  .db-import-btn:hover { background:#fde68a; }
+
+  /* ── IMPORT OVERLAY ── */
+  .import-overlay { display:none;position:fixed;inset:0;background:rgba(15,23,36,.45);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px); }
+  .import-overlay.open { display:flex; }
+  .import-box { background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px;max-width:440px;width:90%;box-shadow:var(--shadow-md); }
+  .import-box h3 { font-size:15px;font-weight:700;margin:0 0 6px;color:var(--text); }
+  .import-box p  { font-size:12px;color:var(--muted);margin:0 0 18px;line-height:1.6; }
+  .import-file-name { font-size:11px;font-family:var(--mono);color:var(--accent);background:var(--accent-light);border:1px solid #c3d7f4;border-radius:5px;padding:6px 12px;margin-bottom:18px;word-break:break-all; }
+  .import-actions { display:flex;gap:8px;justify-content:flex-end; }
+  .import-confirm-btn { font-family:var(--sans);font-size:12px;font-weight:600;padding:8px 20px;border-radius:5px;border:1px solid var(--amber-border);background:var(--amber-bg);color:var(--amber);cursor:pointer;transition:all .15s; }
+  .import-confirm-btn:hover { background:#fde68a; }
+  .import-cancel-btn { font-family:var(--sans);font-size:12px;font-weight:500;padding:8px 16px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s; }
+  .import-cancel-btn:hover { color:var(--text);border-color:var(--border2); }
+
+  /* ── SUMMARY BAR ── */
+  .summary-bar { border-bottom:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:var(--surface); }
+  .sum-cell { padding:14px 20px;border-right:1px solid var(--border);position:relative; }
+  .sum-cell:last-child { border-right:none; }
+  .sum-lbl { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:5px;font-weight:600; }
+  .sum-val { font-family:var(--mono);font-size:17px;font-weight:600;color:var(--text); }
+  .sum-val.total { color:var(--accent); }
+  .sum-val.faw   { color:var(--faw); }
+  .sum-val.ss    { color:var(--ss); }
+  .sum-val.wah   { color:var(--wah); }
+  .sum-cell::before { content:'';position:absolute;bottom:0;left:20px;right:20px;height:2px;border-radius:2px 2px 0 0; }
+  .sum-cell.c-total::before { background:var(--accent); }
+  .sum-cell.c-faw::before   { background:var(--faw); }
+  .sum-cell.c-ss::before    { background:var(--ss); }
+  .sum-cell.c-wah::before   { background:var(--wah); }
+
+  /* ── PROGRESS CARDS ── */
+  .progress-section { display:grid;grid-template-columns:repeat(3,1fr);gap:12px; }
+  .prog-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow-sm); }
+  .prog-header { display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px; }
+  .prog-name { font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em; }
+  .prog-pct  { font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:500; }
+  .prog-bar-bg { height:4px;background:var(--border);border-radius:4px;overflow:hidden; }
+  .prog-bar-fill { height:100%;border-radius:4px;transition:width .5s ease; }
+  .prog-stats { display:flex;justify-content:space-between;margin-top:10px; }
+  .prog-stat { font-family:var(--mono);font-size:11px;color:var(--text2); }
+  .prog-stat .lbl { color:var(--muted);font-size:10px;display:block;margin-bottom:1px;font-family:var(--sans);text-transform:uppercase;letter-spacing:.06em; }
+
+  /* ── CONTROLS ── */
+  .controls { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+  .module-filter { display:flex;gap:3px;background:var(--surface3);border-radius:6px;padding:3px;border:1px solid var(--border); }
+  .f-btn { font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.02em;padding:5px 12px;border-radius:4px;border:none;background:transparent;cursor:pointer;color:var(--muted);transition:all .15s; }
+  .f-btn:hover { color:var(--text); }
+  .f-btn.active-all { background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm); }
+  .f-btn.active-faw { background:var(--faw-bg);color:var(--faw);box-shadow:var(--shadow-sm); }
+  .f-btn.active-ss  { background:var(--ss-bg); color:var(--ss); box-shadow:var(--shadow-sm); }
+  .f-btn.active-wah { background:var(--wah-bg);color:var(--wah);box-shadow:var(--shadow-sm); }
+  .search-wrap { position:relative;flex:1;min-width:200px;max-width:340px; }
+  .search-icon { position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted);pointer-events:none; }
+  .search-input { width:100%;font-family:var(--sans);font-size:12px;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:7px 28px 7px 32px;outline:none;transition:border-color .15s,box-shadow .15s;box-shadow:var(--shadow-sm); }
+  .search-input::placeholder { color:var(--muted); }
+  .search-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light); }
+  .search-clear { position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;line-height:1;padding:2px;display:none; }
+  .search-clear:hover { color:var(--text); }
+  .search-count { font-size:11px;color:var(--muted);font-family:var(--mono);white-space:nowrap; }
+  .currency-toggle { display:flex;gap:3px;background:var(--surface3);border-radius:6px;padding:3px;border:1px solid var(--border);margin-left:auto; }
+  .c-btn { font-family:var(--mono);font-size:11px;padding:5px 12px;border-radius:4px;border:none;background:transparent;cursor:pointer;color:var(--muted);transition:all .15s;font-weight:600; }
+  .c-btn.active { background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm); }
+
+  /* ── TABLES ── */
+  .table-wrap { overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--shadow-sm); }
+  table { width:100%;border-collapse:collapse;background:var(--surface); }
+  thead th { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface2);position:sticky;top:0;z-index:2; }
+  thead th.right  { text-align:right; }
+  thead th.center { text-align:center; }
+  tbody tr { border-bottom:1px solid var(--border);transition:background .1s; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { background:var(--surface2); }
+  td { padding:8px 12px;vertical-align:middle; }
+  .module-tag { display:inline-block;font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:3px 7px;border-radius:4px;font-family:var(--mono); }
+  .tag-faw { background:var(--faw-bg);color:var(--faw);border:1px solid var(--faw-border); }
+  .tag-ss  { background:var(--ss-bg); color:var(--ss); border:1px solid var(--ss-border); }
+  .tag-wah { background:var(--wah-bg);color:var(--wah);border:1px solid var(--wah-border); }
+  .cat-badge { display:inline-block;font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500; }
+  .code-cell { font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap; }
+  .desc-cell { font-size:12px;max-width:220px;color:var(--text2); }
+  .qty-cell  { font-family:var(--mono);font-size:12px;text-align:right;color:var(--muted); }
+  .total-cell { font-family:var(--mono);font-size:12px;text-align:right;font-weight:600;color:var(--muted); }
+  .total-cell.has-value { color:var(--accent); }
+  .cost-input-wrap { display:flex;align-items:center;gap:4px;justify-content:flex-end; }
+  .cost-input { font-family:var(--mono);font-size:12px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:5px 10px;width:120px;text-align:right;transition:border-color .15s,box-shadow .15s;outline:none; }
+  .cost-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light);background:#fff; }
+  .cost-input.filled { border-color:#93b8f5;color:var(--accent);background:var(--accent-light); }
+  .group-header td { padding:14px 12px 5px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--muted);border-bottom:none;background:var(--surface2); }
+  .highlight { background:#fef08a;border-radius:2px;color:#713f12; }
+  .no-results { text-align:center;padding:48px;color:var(--muted);font-size:13px; }
+
+  /* ── IMAGE THUMB ── */
+  .img-cell { text-align:center;width:62px; }
+  .img-thumb-btn { width:44px;height:44px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:all .15s;position:relative; }
+  .img-thumb-btn:hover { border-color:var(--accent);background:var(--accent-light); }
+  .img-thumb-btn img { width:100%;height:100%;object-fit:cover;border-radius:4px; }
+  .img-thumb-btn .upload-icon { color:var(--muted);transition:color .15s; }
+  .img-thumb-btn:hover .upload-icon { color:var(--accent); }
+  .img-thumb-btn .has-img-dot { position:absolute;bottom:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);display:none; }
+  .img-thumb-btn.has-img .has-img-dot { display:block; }
+
+  /* ── IMAGE MODAL ── */
+  .modal-overlay { position:fixed;inset:0;background:rgba(15,23,36,.5);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(2px); }
+  .modal-overlay.open { opacity:1;pointer-events:all; }
+  .modal { background:var(--surface);border:1px solid var(--border);border-radius:10px;width:820px;max-width:96vw;max-height:92vh;overflow-y:auto;padding:24px;transform:translateY(8px);transition:transform .2s;box-shadow:var(--shadow-md); }
+  .modal-overlay.open .modal { transform:translateY(0); }
+  .modal-header { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px; }
+  .modal-title { font-size:14px;font-weight:700;color:var(--text); }
+  .modal-sub { font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:3px; }
+  .modal-close { background:var(--surface2);border:1px solid var(--border);cursor:pointer;color:var(--muted);font-size:14px;line-height:1;padding:5px 8px;border-radius:5px;transition:all .15s; }
+  .modal-close:hover { color:var(--text);background:var(--surface3); }
+  .modal-img-preview { width:100%;height:460px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:14px;position:relative; }
+  .modal-img-preview img { width:100%;height:100%;object-fit:contain; }
+  .modal-img-preview.has-pending { border-color:var(--amber-border);background:var(--amber-bg); }
+  .modal-img-preview .no-img-text { color:var(--muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:8px; }
+  .modal-img-preview .no-img-text svg { opacity:.3; }
+  .pending-badge { position:absolute;top:10px;left:10px;background:var(--amber-bg);border:1px solid var(--amber-border);color:var(--amber);font-size:10px;font-family:var(--mono);font-weight:600;padding:3px 10px;border-radius:4px;letter-spacing:.06em;display:none; }
+  .pending-badge.show { display:block; }
+  .modal-actions { display:flex;gap:8px;align-items:center; }
+  .upload-file-btn { font-family:var(--sans);font-size:12px;font-weight:600;padding:8px 16px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .15s;text-align:center;white-space:nowrap; }
+  .upload-file-btn:hover { background:var(--surface3);border-color:var(--accent); }
+  .save-img-btn { font-family:var(--sans);font-size:12px;font-weight:700;padding:9px 24px;border-radius:5px;border:1px solid var(--green-border);background:var(--green-bg);color:var(--green);cursor:pointer;transition:all .15s;white-space:nowrap;display:none; }
+  .save-img-btn:hover { background:#bbf7d0; }
+  .save-img-btn.show { display:block; }
+  .cancel-img-btn { font-family:var(--sans);font-size:12px;font-weight:500;padding:8px 14px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;white-space:nowrap;display:none; }
+  .cancel-img-btn:hover { color:var(--text);background:var(--surface2); }
+  .cancel-img-btn.show { display:block; }
+  .remove-img-btn { font-family:var(--sans);font-size:12px;font-weight:500;padding:8px 14px;border-radius:5px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s;display:none;margin-left:auto; }
+  .remove-img-btn:hover { background:#fecaca; }
+  .remove-img-btn.visible { display:block; }
+  input[type="file"] { display:none; }
+  .modal-notes { margin-top:14px; }
+  .modal-notes label { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;display:block;margin-bottom:6px; }
+  .notes-input { width:100%;font-family:var(--sans);font-size:12px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:8px 12px;outline:none;resize:vertical;min-height:60px;transition:border-color .15s,box-shadow .15s; }
+  .notes-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light);background:#fff; }
+  .notes-input::placeholder { color:var(--muted); }
+  .notes-dot { position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--amber);border:2px solid var(--surface);display:none; }
+  .img-thumb-btn.has-notes .notes-dot { display:block; }
+
+  /* ── CONFIRM OVERLAY ── */
+  .confirm-overlay { position:fixed;inset:0;background:rgba(15,23,36,.45);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(2px); }
+  .confirm-overlay.open { opacity:1;pointer-events:all; }
+  .confirm-box { background:var(--surface);border:1px solid var(--border);border-radius:10px;width:360px;max-width:94vw;padding:24px;transform:translateY(8px);transition:transform .2s;box-shadow:var(--shadow-md); }
+  .confirm-overlay.open .confirm-box { transform:translateY(0); }
+  .confirm-box h3 { font-size:15px;font-weight:700;margin-bottom:8px;color:var(--text); }
+  .confirm-box p { font-size:12px;color:var(--muted);margin-bottom:20px;line-height:1.6; }
+  .confirm-actions { display:flex;gap:8px;justify-content:flex-end; }
+  .confirm-cancel { font-family:var(--sans);font-size:12px;font-weight:500;padding:7px 16px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s; }
+  .confirm-cancel:hover { color:var(--text);background:var(--surface2); }
+  .confirm-ok { font-family:var(--sans);font-size:12px;font-weight:700;padding:7px 16px;border-radius:5px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s; }
+  .confirm-ok:hover { background:#fecaca; }
+
+  /* ── STORAGE BAR ── */
+  .storage-bar { background:var(--surface2);border-bottom:1px solid var(--border);padding:5px 24px;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted);font-family:var(--mono);flex-wrap:wrap; }
+  .storage-bar .stor-lbl { color:var(--muted);white-space:nowrap;font-weight:600; }
+  .storage-fill { height:3px;border-radius:2px;background:var(--accent);transition:width .4s; }
+  .storage-track { width:80px;height:3px;background:var(--border);border-radius:2px;overflow:hidden;flex-shrink:0; }
+  .stor-location { display:flex;align-items:center;gap:6px;border-left:1px solid var(--border);padding-left:10px;flex-wrap:wrap;gap:4px; }
+  .stor-location-icon { color:var(--accent);opacity:.8;flex-shrink:0; }
+  .stor-path { color:var(--text2);font-size:10.5px; }
+  .stor-key  { color:var(--amber);font-size:10.5px; }
+  .stor-sep  { color:var(--border2); }
+  .storage-val { margin-left:auto;white-space:nowrap; }
+
+  /* ── TAB NAV ── */
+  .tab-nav { background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:stretch;padding:0 24px;gap:0; }
+  .tab-btn { font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.01em;padding:12px 20px;border:none;background:transparent;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s;margin-bottom:-1px; }
+  .tab-btn:hover { color:var(--text); }
+  .tab-btn.active { color:var(--accent);border-bottom-color:var(--accent); }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:flex;flex-direction:column;gap:16px;padding:20px 24px; }
+
+  /* ── REPORT TAB ── */
+  .report-controls { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;box-shadow:var(--shadow-sm); }
+  .rpt-group { display:flex;flex-direction:column;gap:6px; }
+  .rpt-label { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700; }
+  .rpt-row { display:flex;gap:3px;flex-wrap:wrap;background:var(--surface3);border-radius:5px;padding:3px;border:1px solid var(--border); }
+  .rpt-btn { font-family:var(--sans);font-size:11px;font-weight:600;padding:5px 12px;border-radius:4px;border:none;background:transparent;cursor:pointer;color:var(--muted);transition:all .15s; }
+  .rpt-btn:hover { color:var(--text); }
+  .rpt-btn.active     { background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm); }
+  .rpt-btn.active-faw { background:var(--faw-bg);color:var(--faw);box-shadow:var(--shadow-sm); }
+  .rpt-btn.active-ss  { background:var(--ss-bg); color:var(--ss); box-shadow:var(--shadow-sm); }
+  .rpt-btn.active-wah { background:var(--wah-bg);color:var(--wah);box-shadow:var(--shadow-sm); }
+  .rpt-check { display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--text2);font-weight:500; }
+  .rpt-check input { accent-color:var(--accent);width:14px;height:14px;cursor:pointer; }
+  .rpt-check:hover { color:var(--text); }
+  .rpt-actions { margin-left:auto;display:flex;gap:8px;align-items:flex-end; }
+  .pdf-btn { font-family:var(--sans);font-size:12px;font-weight:700;padding:9px 22px;border-radius:5px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:7px;box-shadow:var(--shadow-sm); }
+  .pdf-btn:hover { background:#163d8b;border-color:#163d8b; }
+
+  .report-preview { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-sm); }
+  .rpt-preview-header { padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2); }
+  .rpt-preview-title { font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700; }
+  .rpt-preview-count { font-size:11px;font-family:var(--mono);color:var(--muted);background:var(--surface3);padding:2px 10px;border-radius:20px;border:1px solid var(--border); }
+  .report-table-wrap { overflow-x:auto; }
+  .report-table { width:100%;border-collapse:collapse;background:var(--surface); }
+  .report-table thead th { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface2); }
+  .report-table thead th.right { text-align:right; }
+  .report-table tbody tr { border-bottom:1px solid var(--border);transition:background .1s; }
+  .report-table tbody tr:last-child { border-bottom:none; }
+  .report-table tbody tr:hover { background:var(--surface2); }
+  .report-table td { padding:8px 12px;font-size:12px;vertical-align:middle; }
+  .report-table .grp-hdr td { padding:12px 12px 4px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--muted);border-bottom:none;background:var(--surface3); }
+  .report-table .sub-row td { padding:8px 12px;font-size:11px;font-family:var(--mono);border-top:1px solid var(--border2);background:var(--surface2); }
+  .report-table .sub-row .rval { color:var(--accent);font-weight:700;text-align:right; }
+  .report-table .sub-row .rlbl { color:var(--muted); }
+  .report-table .grand-row td { padding:11px 12px;font-size:12px;font-family:var(--mono);font-weight:700;background:var(--accent-light);border-top:2px solid var(--accent); }
+  .report-table .grand-row .rval { color:var(--accent);text-align:right;font-size:14px; }
+  .report-table .no-data-row td { text-align:center;padding:48px;color:var(--muted);font-size:13px; }
+  .rpt-img    { width:36px;height:36px;border-radius:5px;object-fit:cover;border:1px solid var(--border);display:block; }
+  .rpt-no-img { width:36px;height:36px;border-radius:5px;background:var(--surface2);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center; }
+  .rpt-tag { display:inline-block;font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:2px 6px;border-radius:4px;font-family:var(--mono); }
+  .rpt-tag-faw { background:var(--faw-bg);color:var(--faw);border:1px solid var(--faw-border); }
+  .rpt-tag-ss  { background:var(--ss-bg); color:var(--ss); border:1px solid var(--ss-border); }
+  .rpt-tag-wah { background:var(--wah-bg);color:var(--wah);border:1px solid var(--wah-border); }
+  .rpt-code    { font-family:var(--mono);font-size:11px;color:var(--muted); }
+  .rpt-right   { text-align:right; }
+  .rpt-mono    { font-family:var(--mono); }
+  .rpt-accent  { color:var(--accent);font-weight:600; }
+  /* markup% column in report */
+  .rpt-markup-pct { font-family:var(--mono);font-size:11px;color:var(--amber);font-weight:600;text-align:right; }
+  .rpt-markup-pct.none { color:var(--muted); }
+
+  /* ── PRINT / PDF ── */
+  #print-area-wrapper { display:none; }
+  @media print {
+    * { -webkit-print-color-adjust:exact;print-color-adjust:exact; }
+    body { background:#fff!important;color:#111!important; }
+    .shell { display:none!important; }
+    #print-area-wrapper { display:block!important;padding:0; }
+    .pdf-page { font-family:'Inter',sans-serif;color:#111;font-size:11px; }
+    .pdf-header { display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:12px;border-bottom:2px solid #1a4fad;margin-bottom:14px; }
+    .pdf-h-title { font-size:16px;font-weight:800;color:#1a4fad;letter-spacing:-.01em; }
+    .pdf-h-sub   { font-size:9px;color:#666;margin-top:3px; }
+    .pdf-h-meta  { text-align:right;font-size:9px;color:#777;line-height:1.6; }
+    .pdf-summary-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px; }
+    .pdf-sum-card { border:1px solid #dde4f0;border-radius:5px;padding:9px 12px;background:#f5f8ff; }
+    .pdf-sum-lbl  { font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:#6b7280;margin-bottom:3px;font-weight:700; }
+    .pdf-sum-val  { font-size:14px;font-weight:700;font-family:'JetBrains Mono','Courier New',monospace; }
+    .pdf-table { width:100%;border-collapse:collapse;font-size:10px;margin-bottom:10px; }
+    .pdf-table th { font-size:8px;text-transform:uppercase;letter-spacing:.1em;color:#374151;font-weight:700;padding:6px 8px;text-align:left;border-bottom:2px solid #d1d5db;background:#f9fafb; }
+    .pdf-table th.r { text-align:right; }
+    .pdf-table td { padding:5px 8px;border-bottom:1px solid #f0f0f0;vertical-align:middle; }
+    .pdf-table td.r { text-align:right; }
+    .pdf-table td.mono { font-family:'JetBrains Mono','Courier New',monospace;font-size:9px; }
+    .pdf-table td.muted { color:#9ca3af; }
+    .pdf-grp td { padding:10px 8px 3px;font-size:8px;text-transform:uppercase;letter-spacing:.12em;font-weight:800;color:#1a4fad;border-bottom:none!important;background:#f0f4ff!important; }
+    .pdf-sub td { background:#f3f4f6!important;font-weight:700;border-top:1px solid #d1d5db!important;font-size:10px; }
+    .pdf-grand td { background:#dde8f8!important;border-top:2px solid #1a4fad!important;font-weight:700;font-size:11px;color:#1a4fad; }
+    .pdf-grand td.r { font-size:13px; }
+    .pdf-tag { font-size:8px;font-weight:700;text-transform:uppercase;padding:2px 5px;border-radius:3px; }
+    .pdf-tag-faw { background:#fee2e2;color:#b91c1c; }
+    .pdf-tag-ss  { background:#dbeafe;color:#1d4ed8; }
+    .pdf-tag-wah { background:#dcfce7;color:#15803d; }
+    .pdf-img { width:30px;height:30px;object-fit:cover;border-radius:3px;border:1px solid #e5e7eb;display:block; }
+    .pdf-no-img { width:30px;height:30px;background:#f3f4f6;border-radius:3px;display:inline-block;border:1px solid #e5e7eb; }
+    .pdf-footer { margin-top:14px;padding-top:8px;border-top:1px solid #e5e7eb;font-size:8px;color:#9ca3af;display:flex;justify-content:space-between; }
+    .pdf-markup-pct { color:#b45309;font-weight:700;text-align:right; }
+    @page { margin:15mm 12mm;size:A4; }
+  }
+
+  /* ── SETTINGS ── */
+  .settings-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-sm); }
+  .settings-card-header { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;gap:12px; }
+  .settings-card-title { font-size:14px;font-weight:700;color:var(--text);margin-bottom:3px; }
+  .settings-card-sub   { font-size:12px;color:var(--muted);line-height:1.5; }
+  .settings-filter-row { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px; }
+  .add-item-btn { font-family:var(--sans);font-size:12px;font-weight:700;padding:8px 18px;border-radius:5px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0;box-shadow:var(--shadow-sm); }
+  .add-item-btn:hover { background:#163d8b; }
+  .settings-table-wrap { overflow-x:auto;border-radius:5px;border:1px solid var(--border); }
+  .settings-table { width:100%;border-collapse:collapse;background:var(--surface); }
+  .settings-table thead th { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface2); }
+  .settings-table thead th.right  { text-align:right; }
+  .settings-table thead th.center { text-align:center; }
+  .settings-table tbody tr { border-bottom:1px solid var(--border);transition:background .1s; }
+  .settings-table tbody tr:last-child { border-bottom:none; }
+  .settings-table tbody tr:hover { background:var(--surface2); }
+  .settings-table td { padding:9px 12px;vertical-align:middle;font-size:12px; }
+  .settings-table td.right  { text-align:right;font-family:var(--mono); }
+  .settings-table td.center { text-align:center; }
+  .custom-badge { display:inline-block;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border); }
+  .orig-badge   { display:inline-block;font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:var(--surface3);color:var(--muted);border:1px solid var(--border); }
+  .edit-action-btn { font-family:var(--sans);font-size:11px;font-weight:600;padding:4px 12px;border-radius:4px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s;box-shadow:var(--shadow-sm); }
+  .edit-action-btn:hover { color:var(--accent);border-color:var(--accent);background:var(--accent-light); }
+  .del-action-btn { font-family:var(--sans);font-size:11px;font-weight:600;padding:4px 12px;border-radius:4px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s;margin-left:4px; }
+  .del-action-btn:hover { background:#fecaca; }
+
+  /* ── CATEGORIES ── */
+  .cat-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:4px; }
+  .cat-card { background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;display:flex;align-items:center;gap:10px;transition:all .15s;box-shadow:var(--shadow-sm); }
+  .cat-card:hover { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light); }
+  .cat-color-dot { width:12px;height:12px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 2px rgba(0,0,0,.08); }
+  .cat-name { font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .cat-count { font-size:11px;font-family:var(--mono);color:var(--muted);flex-shrink:0; }
+  .cat-default-badge { font-size:9px;padding:2px 7px;border-radius:4px;background:var(--surface3);color:var(--muted);border:1px solid var(--border);flex-shrink:0;font-weight:600; }
+  .cat-edit-btn { font-family:var(--sans);font-size:10px;font-weight:600;padding:3px 10px;border-radius:4px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s;flex-shrink:0;box-shadow:var(--shadow-sm); }
+  .cat-edit-btn:hover { color:var(--accent);border-color:var(--accent); }
+  .cat-del-btn  { font-family:var(--sans);font-size:10px;font-weight:600;padding:3px 10px;border-radius:4px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s;flex-shrink:0; }
+  .cat-del-btn:hover { background:#fecaca; }
+  .cat-inline-row { display:flex;align-items:center;gap:8px;padding:12px 0 4px; }
+  .cat-inline-input { font-family:var(--sans);font-size:12px;background:var(--surface);border:1px solid var(--accent);color:var(--text);border-radius:5px;padding:7px 12px;outline:none;flex:1;min-width:120px;transition:box-shadow .15s;box-shadow:0 0 0 3px var(--accent-light); }
+  .cat-inline-input:focus { box-shadow:0 0 0 3px var(--accent-light); }
+  .cat-color-select { display:flex;gap:4px;flex-wrap:wrap; }
+  .cat-color-opt { width:20px;height:20px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:transform .15s,border-color .15s;flex-shrink:0; }
+  .cat-color-opt:hover { transform:scale(1.2); }
+  .cat-color-opt.selected { border-color:rgba(0,0,0,.3); }
+  .cat-save-btn { font-family:var(--sans);font-size:11px;font-weight:700;padding:6px 16px;border-radius:5px;border:1px solid var(--green-border);background:var(--green-bg);color:var(--green);cursor:pointer;transition:all .15s;white-space:nowrap; }
+  .cat-save-btn:hover { background:#bbf7d0; }
+  .cat-cancel-btn { font-family:var(--sans);font-size:11px;font-weight:500;padding:6px 12px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s; }
+  .cat-cancel-btn:hover { color:var(--text);background:var(--surface2); }
+  .cat-err { font-size:11px;color:var(--red);min-height:14px;margin-top:2px;font-weight:500; }
+  .cat-divider { border:none;border-top:1px solid var(--border);margin:14px 0; }
+
+  /* ── ITEM EDITOR ── */
+  .item-editor-box { background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px;max-width:560px;width:94vw;box-shadow:var(--shadow-md); }
+  .item-editor-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:20px; }
+  .item-editor-header h3 { font-size:16px;font-weight:700;color:var(--text);margin:0; }
+  .item-editor-grid { display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px; }
+  .item-field { display:flex;flex-direction:column;gap:5px; }
+  .item-field-label { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700; }
+  .item-field-input { font-family:var(--sans);font-size:13px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:8px 12px;outline:none;transition:border-color .15s,box-shadow .15s; }
+  .item-field-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light);background:#fff; }
+  .item-field-select { cursor:pointer; }
+  .item-field-select option { background:#fff;color:#111; }
+  .item-field-hint { font-size:10px;color:var(--muted);line-height:1.4; }
+  .item-editor-error { font-size:11px;color:var(--red);min-height:16px;margin-bottom:12px;font-weight:600; }
+
+  /* ── MARKUP TAB ── */
+  .markup-global-row { display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--accent-light);border:1px solid #b8cff7;border-radius:var(--radius);padding:14px 18px;margin-bottom:18px; }
+  .markup-global-label { display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);flex:1;min-width:180px; }
+  .markup-input-wrap { display:flex;align-items:center;gap:4px; }
+  .markup-input { font-family:var(--mono);font-size:14px;background:var(--surface);border:1px solid var(--border2);color:var(--text);border-radius:5px;padding:6px 10px;width:100px;text-align:right;outline:none;transition:border-color .15s,box-shadow .15s;font-weight:600; }
+  .markup-input:focus { border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light); }
+  .markup-pct-symbol { font-family:var(--mono);font-size:15px;color:var(--accent);font-weight:700; }
+  .markup-clear-btn { font-family:var(--sans);font-size:11px;font-weight:700;padding:6px 14px;border-radius:5px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s; }
+  .markup-clear-btn:hover { background:#fecaca; }
+  .markup-preview-total { font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent);margin-left:auto; }
+  .markup-preview-label { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700; }
+  .markup-section-title { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin-bottom:10px; }
+  .markup-module-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px; }
+  .markup-module-card { background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow-sm); }
+  .markup-module-name  { font-size:12px;font-weight:700; }
+  .markup-module-total { font-family:var(--mono);font-size:15px;font-weight:700;color:var(--accent); }
+  .markup-table-wrap   { overflow-x:auto;border-radius:5px;border:1px solid var(--border); }
+  .markup-table { width:100%;border-collapse:collapse;background:var(--surface); }
+  .markup-table thead th { font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);background:var(--surface2); }
+  .markup-table thead th.right { text-align:right; }
+  .markup-table tbody tr { border-bottom:1px solid var(--border);transition:background .1s; }
+  .markup-table tbody tr:last-child { border-bottom:none; }
+  .markup-table tbody tr:hover { background:var(--surface2); }
+  .markup-table td { padding:8px 12px;vertical-align:middle;font-size:12px; }
+  .markup-table td.right { text-align:right;font-family:var(--mono);font-size:11px; }
+  .markup-item-input { font-family:var(--mono);font-size:11px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);border-radius:4px;padding:4px 8px;width:76px;text-align:right;outline:none;transition:border-color .15s,box-shadow .15s; }
+  .markup-item-input:focus { border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-light); }
+  .markup-item-input.filled { border-color:#93b8f5;color:var(--accent);background:var(--accent-light);font-weight:600; }
+  .markup-adjusted { color:var(--accent);font-weight:600; }
+  .markup-grp-hdr td { padding:12px 12px 4px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--muted);border-bottom:none;background:var(--surface3); }
+
+  /* ── MODULE MANAGEMENT ── */
+  .mod-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:4px; }
+  .mod-card { background:var(--surface2);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:10px;transition:all .15s;box-shadow:var(--shadow-sm);position:relative;overflow:hidden; }
+  .mod-card::before { content:'';position:absolute;left:0;top:0;bottom:0;width:4px; }
+  .mod-card:hover { border-color:var(--border2); }
+  .mod-icon { width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:800;letter-spacing:.04em;font-family:var(--mono); }
+  .mod-info { flex:1;min-width:0; }
+  .mod-abbr { font-size:12px;font-weight:800;font-family:var(--mono);letter-spacing:.04em; }
+  .mod-name { font-size:12px;color:var(--text2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .mod-count { font-size:10px;font-family:var(--mono);color:var(--muted);margin-top:2px; }
+  .mod-actions { display:flex;gap:4px;flex-shrink:0; }
+  .mod-edit-btn { font-family:var(--sans);font-size:10px;font-weight:600;padding:3px 10px;border-radius:4px;border:1px solid var(--border2);background:var(--surface);color:var(--text2);cursor:pointer;transition:all .15s;box-shadow:var(--shadow-sm); }
+  .mod-edit-btn:hover { color:var(--accent);border-color:var(--accent); }
+  .mod-del-btn { font-family:var(--sans);font-size:10px;font-weight:600;padding:3px 10px;border-radius:4px;border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);cursor:pointer;transition:all .15s; }
+  .mod-del-btn:hover { background:#fecaca; }
+  .mod-default-badge { font-size:9px;padding:2px 7px;border-radius:4px;background:var(--surface3);color:var(--muted);border:1px solid var(--border);font-weight:600; }
+
+  /* Module editor modal */
+  .mod-editor-box { background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px;max-width:480px;width:94vw;box-shadow:var(--shadow-md); }
+  .mod-editor-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:20px; }
+  .mod-editor-header h3 { font-size:16px;font-weight:700;color:var(--text);margin:0; }
+  .mod-field-grid { display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px; }
+  .mod-color-preview { width:40px;height:40px;border-radius:8px;flex-shrink:0;border:2px solid rgba(0,0,0,.1);transition:background .2s; }
+  .mod-palette { display:flex;gap:5px;flex-wrap:wrap;margin-top:6px; }
+  .mod-color-opt { width:22px;height:22px;border-radius:5px;cursor:pointer;border:3px solid transparent;transition:transform .15s,border-color .15s;flex-shrink:0; }
+  .mod-color-opt:hover { transform:scale(1.15); }
+  .mod-color-opt.selected { border-color:rgba(0,0,0,.3);transform:scale(1.1); }
+  .mod-editor-error { font-size:11px;color:var(--red);min-height:16px;margin-bottom:12px;font-weight:600; }
+  .mod-preview-tag { display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:4px 10px;border-radius:5px;font-family:var(--mono);margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-logo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="topbar-title">GWO BST — <span>Equipment Cost Estimator</span></div>
+      <div class="topbar-divider"></div>
+      <div class="topbar-sub">Global Wind Organisation · Basic Safety Training</div>
+    </div>
+    <div class="topbar-right">
+      <span style="display:flex;align-items:center;gap:5px;font-size:11px;font-family:var(--mono);color:var(--muted)"><span id="supa-status-dot" style="width:8px;height:8px;border-radius:50%;background:#b45309;flex-shrink:0;transition:background .4s"></span><span id="supa-status-lbl">Connecting…</span></span>
+      <span class="save-indicator" id="save-indicator">✓ Saved</span>
+      <button class="clear-btn" onclick="confirmClearAll()">↺ Clear All</button>
+      <button class="export-btn" onclick="exportCSV()">↓ Export CSV</button>
+      <button class="db-export-btn" onclick="exportDB()">⬆ Export DB</button>
+      <button class="db-import-btn" onclick="triggerImport()">⬇ Import DB</button>
+      <input type="file" id="import-file-input" accept=".json" onchange="onImportFileChosen(event)">
+    </div>
+  </div>
+
+  <div class="storage-bar">
+    <span class="stor-lbl">IndexedDB</span>
+    <div class="storage-track"><div class="storage-fill" id="stor-fill" style="width:0%"></div></div>
+    <span id="stor-size">0 KB</span>
+    <div class="stor-location">
+      <svg class="stor-location-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <span class="stor-path" id="stor-origin">—</span>
+      <span class="stor-sep">›</span>
+      <span class="stor-key" id="stor-key">—</span>
+    </div>
+    <span class="storage-val" id="stor-items-saved">0 fields saved</span>
+  </div>
+
+  <div class="summary-bar">
+    <div class="sum-cell c-total"><div class="sum-lbl">Total Estimate <span id="sum-markup-badge" style="display:none;font-size:9px;background:#fef3c7;color:#b45309;border:1px solid #fcd34d;border-radius:3px;padding:1px 5px;font-weight:700;letter-spacing:.04em;vertical-align:middle">+MARKUP</span></div><div class="sum-val total" id="sum-total">—</div></div>
+    <div id="summary-bar-dynamic" style="display:contents"></div>
+    <div class="sum-cell"><div class="sum-lbl">Items Priced</div><div class="sum-val" id="sum-items">0 / 0</div></div>
+  </div>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" id="tab-dashboard" onclick="switchTab('dashboard')">⊞ Dashboard</button>
+    <button class="tab-btn" id="tab-report"    onclick="switchTab('report')">⊟ Report</button>
+    <button class="tab-btn" id="tab-markup"    onclick="switchTab('markup')">% Markup</button>
+    <button class="tab-btn" id="tab-settings"  onclick="switchTab('settings')">⚙ Settings</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="tab-panel active" id="panel-dashboard">
+    <div class="progress-section" id="progress-section-dynamic">
+      <!-- populated dynamically by refreshProgressCards() -->
+    </div>
+    <div class="controls">
+      <div class="module-filter">
+        <button class="f-btn active-all" onclick="filterModule('ALL',this)">All</button>
+        <button class="f-btn" onclick="filterModule('FAW',this)">FAW</button>
+        <button class="f-btn" onclick="filterModule('SS',this)">SS</button>
+        <button class="f-btn" onclick="filterModule('WAH',this)">WAH</button>
+      </div>
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6.5" cy="6.5" r="4"/><path d="M10.5 10.5l3 3" stroke-linecap="round"/></svg>
+        <input type="text" class="search-input" id="search-input" placeholder="Search by name, code, or category…" oninput="onSearch(this.value)">
+        <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+      </div>
+      <span class="search-count" id="search-count"></span>
+      <div class="currency-toggle">
+        <button class="c-btn active" id="cb-php" onclick="setCurrency('PHP',this)">PHP ₱</button>
+        <button class="c-btn" id="cb-usd" onclick="setCurrency('USD',this)">USD $</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="eq-table">
+        <thead>
+          <tr>
+            <th class="center">Img</th>
+            <th>Module</th><th>Code</th><th>Description</th><th>Category</th>
+            <th class="right">Qty</th><th class="right">Unit cost</th><th class="right">Line total</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="tab-panel" id="panel-report">
+    <div class="report-controls">
+      <div class="rpt-group">
+        <div class="rpt-label">Module</div>
+        <div class="rpt-row" id="rpt-mod-filters">
+          <!-- populated dynamically -->
+        </div>
+      </div>
+      <div class="rpt-group">
+        <div class="rpt-label">Category</div>
+        <div class="rpt-row" id="rpt-cat-filters">
+          <!-- populated dynamically -->
+        </div>
+      </div>
+      <div class="rpt-group">
+        <div class="rpt-label">Show</div>
+        <div class="rpt-row">
+          <button class="rpt-btn active" id="rfs-all"     onclick="rptFilter('priced','ALL',this)">All Items</button>
+          <button class="rpt-btn" id="rfs-priced"   onclick="rptFilter('priced','PRICED',this)">Priced Only</button>
+          <button class="rpt-btn" id="rfs-unpriced" onclick="rptFilter('priced','UNPRICED',this)">Unpriced Only</button>
+        </div>
+      </div>
+      <div class="rpt-group">
+        <div class="rpt-label">Currency</div>
+        <div class="rpt-row">
+          <button class="rpt-btn active" id="rfc-php" onclick="rptSetCurrency('PHP',this)">PHP ₱</button>
+          <button class="rpt-btn" id="rfc-usd"        onclick="rptSetCurrency('USD',this)">USD $</button>
+        </div>
+      </div>
+      <div class="rpt-group">
+        <div class="rpt-label">Options</div>
+        <div class="rpt-row" style="gap:10px">
+          <label class="rpt-check"><input type="checkbox" id="rpt-show-img"       checked onchange="renderReport()"> Show Images</label>
+          <label class="rpt-check"><input type="checkbox" id="rpt-show-notes"     checked onchange="renderReport()"> Show Notes</label>
+          <label class="rpt-check"><input type="checkbox" id="rpt-show-subtotals" checked onchange="renderReport()"> Subtotals</label>
+        </div>
+      </div>
+      <div class="rpt-actions">
+        <button class="pdf-btn" onclick="exportPDF()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Export PDF
+        </button>
+      </div>
+    </div>
+    <div class="report-preview">
+      <div class="rpt-preview-header">
+        <span class="rpt-preview-title">Report Preview</span>
+        <span class="rpt-preview-count" id="rpt-count">— items</span>
+      </div>
+      <div class="report-table-wrap">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th style="width:42px">Img</th>
+              <th>Module</th><th>Code</th><th>Description</th><th>Category</th>
+              <th class="right">Qty</th><th class="right">Unit Cost</th><th class="right">Markup %</th><th class="right">Line Total</th><th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="report-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARKUP -->
+  <div class="tab-panel" id="panel-markup">
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div>
+          <div class="settings-card-title">% Markup / Price Increase</div>
+          <div class="settings-card-sub">Apply a percentage increase on top of entered unit costs. Markup is display-only and does not overwrite saved costs.</div>
+        </div>
+      </div>
+      <div class="markup-global-row">
+        <div class="markup-global-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          Global Markup (all items)
+        </div>
+        <div class="markup-input-wrap">
+          <input type="number" id="global-markup" class="markup-input" placeholder="0" min="0" max="500" step="0.1" oninput="applyMarkups()">
+          <span class="markup-pct-symbol">%</span>
+        </div>
+        <button class="markup-clear-btn" onclick="clearAllMarkups()">Clear All</button>
+        <div class="markup-preview-total" id="markup-grand-total">—</div>
+        <div class="markup-preview-label">Grand Total (with markup)</div>
+      </div>
+      <div class="markup-section-title">Per-Module Override</div>
+      <div class="markup-module-grid" id="markup-module-grid-dynamic">
+        <!-- populated dynamically by refreshMarkupModuleCards() -->
+      </div>
+      <div class="markup-section-title" style="margin-top:20px">Per-Item Markup</div>
+      <div class="markup-table-wrap">
+        <table class="markup-table">
+          <thead>
+            <tr>
+              <th>Mod</th><th>Code</th><th>Description</th>
+              <th class="right">Qty</th><th class="right">Base Unit Cost</th>
+              <th class="right">Markup %</th><th class="right">Adjusted Unit Cost</th><th class="right">Line Total</th>
+            </tr>
+          </thead>
+          <tbody id="markup-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="tab-panel" id="panel-settings">
+
+    <!-- MODULE MANAGEMENT CARD -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div>
+          <div class="settings-card-title">Module Management</div>
+          <div class="settings-card-sub">Add custom training modules or edit existing ones. Default modules (FAW, SS, WAH) can be renamed but not deleted while items use them.</div>
+        </div>
+        <button class="add-item-btn" onclick="openModuleEditor(null)">+ Add Module</button>
+      </div>
+      <div class="mod-grid" id="mod-grid"></div>
+    </div>
+
+    <!-- CATEGORY MANAGEMENT CARD -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div>
+          <div class="settings-card-title">Category Management</div>
+          <div class="settings-card-sub">Add, rename, or remove equipment categories. Default categories can be renamed but not deleted while items use them.</div>
+        </div>
+        <button class="add-item-btn" onclick="showAddCategoryForm()">+ Add Category</button>
+      </div>
+
+      <!-- Add form (hidden by default) -->
+      <div id="cat-add-form" style="display:none;margin-bottom:12px">
+        <div class="cat-inline-row">
+          <input type="text" id="cat-add-input" class="cat-inline-input" placeholder="Category name…" maxlength="40" onkeydown="if(event.key==='Enter')saveCategoryAdd()">
+          <div class="cat-color-select" id="cat-add-colors"></div>
+          <button class="cat-save-btn"   onclick="saveCategoryAdd()">Save</button>
+          <button class="cat-cancel-btn" onclick="hideAddCategoryForm()">Cancel</button>
+        </div>
+        <div class="cat-err" id="cat-add-err"></div>
+      </div>
+
+      <div class="cat-grid" id="cat-grid"></div>
+
+      <!-- Edit form (hidden by default, shown inline) -->
+      <div id="cat-edit-form" style="display:none;margin-top:10px">
+        <hr class="cat-divider">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px">Editing: <span id="cat-edit-label" style="color:var(--accent)"></span></div>
+        <div class="cat-inline-row">
+          <input type="text" id="cat-edit-input" class="cat-inline-input" placeholder="Category name…" maxlength="40" onkeydown="if(event.key==='Enter')saveCategoryEdit()">
+          <div class="cat-color-select" id="cat-edit-colors"></div>
+          <button class="cat-save-btn"   onclick="saveCategoryEdit()">Save</button>
+          <button class="cat-cancel-btn" onclick="hideCategoryEditForm()">Cancel</button>
+        </div>
+        <div class="cat-err" id="cat-edit-err"></div>
+      </div>
+    </div>
+
+    <!-- ITEM MANAGEMENT CARD -->
+    <div class="settings-card">
+      <div class="settings-card-header">
+        <div>
+          <div class="settings-card-title">Item Management</div>
+          <div class="settings-card-sub">Add new items or edit existing entries. Changes update the dashboard immediately.</div>
+        </div>
+        <button class="add-item-btn" onclick="openItemEditor(null)">+ Add Item</button>
+      </div>
+      <div class="settings-filter-row">
+        <div class="module-filter">
+          <button class="f-btn active-all" onclick="filterSettings('ALL',this)">All</button>
+          <button class="f-btn" onclick="filterSettings('FAW',this)">FAW</button>
+          <button class="f-btn" onclick="filterSettings('SS',this)">SS</button>
+          <button class="f-btn" onclick="filterSettings('WAH',this)">WAH</button>
+        </div>
+        <div class="search-wrap" style="max-width:280px">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6.5" cy="6.5" r="4"/><path d="M10.5 10.5l3 3" stroke-linecap="round"/></svg>
+          <input type="text" class="search-input" id="settings-search" placeholder="Search items…" oninput="renderSettingsTable()">
+        </div>
+        <span class="search-count" id="settings-count" style="margin-left:4px"></span>
+      </div>
+      <div class="settings-table-wrap">
+        <table class="settings-table">
+          <thead>
+            <tr>
+              <th>Module</th><th>Code</th><th>Description</th><th>Category</th>
+              <th class="right">Qty</th><th class="center">Custom</th><th class="center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="settings-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+<!-- ITEM EDITOR MODAL -->
+<div class="import-overlay" id="item-editor-overlay">
+  <div class="item-editor-box">
+    <div class="item-editor-header">
+      <h3 id="item-editor-title">Add New Item</h3>
+      <button class="modal-close" onclick="closeItemEditor()">✕</button>
+    </div>
+    <div class="item-editor-grid">
+      <div class="item-field">
+        <label class="item-field-label">Item Code *</label>
+        <input type="text" id="ie-code" class="item-field-input" placeholder="e.g. WAT-BST-0099">
+        <div class="item-field-hint">Must be unique. Used as the item identifier.</div>
+      </div>
+      <div class="item-field">
+        <label class="item-field-label">Module *</label>
+        <select id="ie-mod" class="item-field-input item-field-select">
+          <option value="FAW">FAW — Fire Awareness</option>
+          <option value="SS">SS — Sea Survival</option>
+          <option value="WAH">WAH — Working at Height</option>
+        </select>
+      </div>
+      <div class="item-field" style="grid-column:1/-1">
+        <label class="item-field-label">Description *</label>
+        <input type="text" id="ie-desc" class="item-field-input" placeholder="e.g. Safety Harness XL">
+      </div>
+      <div class="item-field">
+        <label class="item-field-label">Category *</label>
+        <select id="ie-cat" class="item-field-input item-field-select">
+          <!-- populated dynamically -->
+        </select>
+      </div>
+      <div class="item-field">
+        <label class="item-field-label">Quantity *</label>
+        <input type="number" id="ie-qty" class="item-field-input" placeholder="1" min="1" step="1" value="1">
+      </div>
+      <div class="item-field" style="grid-column:1/-1">
+        <label class="item-field-label">Initial Unit Cost (PHP)</label>
+        <input type="number" id="ie-cost" class="item-field-input" placeholder="Leave blank to enter later" min="0" step="1">
+        <div class="item-field-hint">Optional — you can also enter this in the dashboard.</div>
+      </div>
+    </div>
+    <div class="item-editor-error" id="ie-error"></div>
+    <div class="import-actions">
+      <button class="import-cancel-btn" onclick="closeItemEditor()">Cancel</button>
+      <button class="import-confirm-btn" id="ie-save-btn" onclick="saveItemEditor()" style="border-color:rgba(79,209,197,.5);background:rgba(79,209,197,.12);color:var(--accent)">Save Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODULE EDITOR MODAL -->
+<div class="import-overlay" id="mod-editor-overlay">
+  <div class="mod-editor-box">
+    <div class="mod-editor-header">
+      <h3 id="mod-editor-title">Add New Module</h3>
+      <button class="modal-close" onclick="closeModuleEditor()">✕</button>
+    </div>
+    <div class="mod-field-grid">
+      <div class="item-field">
+        <label class="item-field-label">Abbreviation * <span style="color:var(--muted);font-weight:400">(2–6 chars)</span></label>
+        <input type="text" id="me-abbr" class="item-field-input" placeholder="e.g. MFA" maxlength="6" style="font-family:var(--mono);font-weight:700;font-size:15px;text-transform:uppercase" oninput="this.value=this.value.toUpperCase();updateModPreview()">
+        <div class="item-field-hint">Used as the module tag throughout the app.</div>
+      </div>
+      <div class="item-field">
+        <label class="item-field-label">Color</label>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+          <div class="mod-color-preview" id="me-color-preview" style="background:#1a4fad"></div>
+          <div id="mod-editor-preview-tag" class="mod-preview-tag" style="background:#dde8f8;color:#1a4fad">TAG</div>
+        </div>
+        <div class="mod-palette" id="me-palette"></div>
+      </div>
+      <div class="item-field" style="grid-column:1/-1">
+        <label class="item-field-label">Full Module Name *</label>
+        <input type="text" id="me-name" class="item-field-input" placeholder="e.g. Manual Handling" maxlength="60" oninput="updateModPreview()">
+      </div>
+    </div>
+    <div class="mod-editor-error" id="me-error"></div>
+    <div class="import-actions">
+      <button class="import-cancel-btn" onclick="closeModuleEditor()">Cancel</button>
+      <button class="import-confirm-btn" id="me-save-btn" onclick="saveModuleEditor()" style="border-color:#93b8f5;background:var(--accent-light);color:var(--accent)">Save Module</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT CONFIRM MODAL -->
+<div class="import-overlay" id="import-overlay">
+  <div class="import-box">
+    <h3>⬇ Import Database</h3>
+    <p>This will <strong>overwrite</strong> all current data (costs, notes, images, and categories) with the contents of the selected file.</p>
+    <div class="import-file-name" id="import-file-name">—</div>
+    <div class="import-actions">
+      <button class="import-cancel-btn" onclick="closeImport()">Cancel</button>
+      <button class="import-confirm-btn" onclick="confirmImport()">Overwrite & Import</button>
+    </div>
+  </div>
+</div>
+
+<div id="print-area-wrapper"></div>
+
+<!-- IMAGE MODAL -->
+<div class="modal-overlay" id="img-modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-item-name">—</div>
+        <div class="modal-sub"   id="modal-item-code">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-img-preview" id="modal-preview">
+      <div class="no-img-text" id="modal-no-img">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+        </svg>
+        <span>No image uploaded</span>
+      </div>
+      <img id="modal-img" src="" alt="" style="display:none">
+      <span class="pending-badge" id="pending-badge">● UNSAVED</span>
+    </div>
+    <div class="modal-actions">
+      <label class="upload-file-btn" for="file-input-modal">↑ Choose Image</label>
+      <button class="save-img-btn"   id="save-img-btn"   onclick="saveImage()">✓ Save Image</button>
+      <button class="cancel-img-btn" id="cancel-img-btn" onclick="cancelImage()">✕ Cancel</button>
+      <button class="remove-img-btn" id="remove-img-btn" onclick="removeImage()">✕ Remove</button>
+    </div>
+    <input type="file" id="file-input-modal" accept="image/*" onchange="handleFileUpload(event)">
+    <div class="modal-notes">
+      <label for="notes-input">Notes / remarks</label>
+      <textarea class="notes-input" id="notes-input" placeholder="e.g. Supplier, lead time, specs…" oninput="onNotesChange(this.value)"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="confirm-overlay" id="confirm-modal">
+  <div class="confirm-box">
+    <h3>Clear all data?</h3>
+    <p>This will remove all entered costs, uploaded images, and notes. Category definitions will be kept.</p>
+    <div class="confirm-actions">
+      <button class="confirm-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="confirm-ok"     onclick="doClearAll()">Clear All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONSTANTS ──────────────────────────────────────────────────
+const DB_NAME   = 'gwo_bst_db';
+const DB_VER    = 1;
+const STORE_META = 'meta';
+const STORE_IMG  = 'images';
+const RATE = 57.5;
+
+const DEFAULT_MODULES = [
+  { abbr:'FAW', name:'Fire Awareness',     color:'#c0392b', isDefault:true },
+  { abbr:'SS',  name:'Sea Survival',        color:'#1a56b0', isDefault:true },
+  { abbr:'WAH', name:'Working at Height',   color:'#1a7a4a', isDefault:true },
+];
+
+const MOD_PALETTE = [
+  '#c0392b','#1a56b0','#1a7a4a','#7c3aed','#b45309',
+  '#0e7490','#be185d','#374151','#065f46','#9a3412',
+  '#1d4ed8','#6d28d9','#047857','#b91c1c','#0369a1',
+  '#15803d','#92400e','#1e40af','#166534','#9d174d',
+];
+
+const DEFAULT_CATS = [
+  { name:'Equipment',   color:'#63b3ed', isDefault:true },
+  { name:'PPE',         color:'#f6ad55', isDefault:true },
+  { name:'Structures',  color:'#fc8181', isDefault:true },
+  { name:'Consumables', color:'#68d391', isDefault:true },
+];
+
+const CAT_PALETTE = [
+  '#4fd1c5','#63b3ed','#f6ad55','#fc8181','#68d391',
+  '#b794f4','#f687b3','#fbd38d','#90cdf4','#9ae6b4',
+  '#e2e8f0','#a0aec0','#ed8936','#e53e3e','#38b2ac',
+];
+
+const ITEMS = [
+  {id:'WAT-BST-0016',mod:'FAW',desc:'Flaim System',cat:'Equipment',qty:1},
+  {id:'WAT-OT-006',mod:'FAW',desc:'Smoke House',cat:'Equipment',qty:1},
+  {id:'WAT-OT-002',mod:'FAW',desc:'20ft Container',cat:'Structures',qty:1},
+  {id:'WAT-OT-003',mod:'FAW',desc:'Air Compressor',cat:'Structures',qty:1},
+  {id:'WAT-OT-010',mod:'FAW',desc:'Wrench',cat:'Consumables',qty:1},
+  {id:'WAT-OT-008',mod:'FAW',desc:'Coveralls',cat:'PPE',qty:4},
+  {id:'WAT-OT-007',mod:'FAW',desc:'Coveralls (alt)',cat:'PPE',qty:2},
+  {id:'WAT-BST-0017',mod:'FAW',desc:'Obscured Goggles ×16',cat:'PPE',qty:16},
+  {id:'WAT-OT-009',mod:'FAW',desc:'Coveralls (instructor)',cat:'PPE',qty:1},
+  {id:'WAT-OT-005',mod:'FAW',desc:'Respiratory system model',cat:'Equipment',qty:1},
+  {id:'WAT-OT-004',mod:'FAW',desc:'Torpedo buoy',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0015',mod:'FAW',desc:'Fire Blanket',cat:'Equipment',qty:1},
+  {id:'WAT-OT-010b',mod:'FAW',desc:'CO2 / water extinguisher set',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0002a',mod:'SS',desc:'Safety training structure — Pool',cat:'Structures',qty:1},
+  {id:'WAT-BST-0002b',mod:'SS',desc:'Safety training structure — Transition Piece',cat:'Structures',qty:1},
+  {id:'WAT-BST-0024',mod:'SS',desc:'275N Inflatable life jacket',cat:'Equipment',qty:16},
+  {id:'WAT-BST-0042',mod:'SS',desc:'Survival suits',cat:'Equipment',qty:15},
+  {id:'WAT-BST-0023',mod:'SS',desc:'12-Person marine liferaft',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0040',mod:'SS',desc:'Orange Coveralls',cat:'PPE',qty:30},
+  {id:'WAT-BST-0027',mod:'SS',desc:'3M PROTECTA Full Body Harness M/L',cat:'Equipment',qty:10},
+  {id:'WAT-BST-0026',mod:'SS',desc:'3M PROTECTA Rope Restraint Lanyard',cat:'Equipment',qty:16},
+  {id:'WAT-OT-001',mod:'SS',desc:'Racking for PPE',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0022',mod:'SS',desc:'Engineering buoy set',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0033',mod:'SS',desc:'Helicopter rescue strop',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0038',mod:'SS',desc:'KASK Safety Helmet (Blue)',cat:'PPE',qty:12},
+  {id:'WAT-BST-0025',mod:'SS',desc:'3M Self Retracting Lifeline (SS Cable)',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0034',mod:'SS',desc:'KONG FROG Connector',cat:'Equipment',qty:16},
+  {id:'WAT-BST-0028',mod:'SS',desc:'3M PROTECTA Full Body Harness S',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0032',mod:'SS',desc:'Electric Mini Wire Rope Winch 25M 160KG',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0037',mod:'SS',desc:'KASK Safety Helmet (Black)',cat:'PPE',qty:4},
+  {id:'WAT-BST-0039',mod:'SS',desc:'KASK Safety Helmet (Yellow)',cat:'PPE',qty:4},
+  {id:'WAT-BST-0035',mod:'SS',desc:'Petzl Pear-Shaped Carabiner',cat:'Equipment',qty:12},
+  {id:'WAT-BST-0030',mod:'SS',desc:'Coverall set (USD reference)',cat:'PPE',qty:1},
+  {id:'WAT-BST-0029',mod:'SS',desc:'3M PROTECTA Full Body Harness XL',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0031',mod:'SS',desc:'Creek Shoes',cat:'PPE',qty:24},
+  {id:'WAT-OT-011',mod:'SS',desc:'Wetsuit L×2, 2XL×1',cat:'PPE',qty:3},
+  {id:'WAT-BST-0041',mod:'SS',desc:'Rigid life jacket',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0043',mod:'SS',desc:'Tracer Line 5mm Rope (Orange)',cat:'Equipment',qty:1},
+  {id:'WAT-OT-012',mod:'SS',desc:'Plastic Water Tank',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0036',mod:'SS',desc:'N200 Work Gloves',cat:'PPE',qty:25},
+  {id:'WAT-OT-013',mod:'SS',desc:'Gas Cylinder Trolley',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0041b',mod:'SS',desc:'3M PROTECTA Full Body Harness (SS)',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0041c',mod:'SS',desc:'Petzl M38ASL Carabiner',cat:'Equipment',qty:12},
+  {id:'WAT-BST-0001',mod:'WAH',desc:'WAH Structure',cat:'Structures',qty:1},
+  {id:'WAT-BST-0044',mod:'WAH',desc:'WAH Structure — Wind System + Yellow Point',cat:'Structures',qty:1},
+  {id:'WAT-BST-0065',mod:'WAH',desc:'Skylotec Shock-Absorbing Lanyard 1.8M',cat:'Equipment',qty:16},
+  {id:'WAT-BST-0063',mod:'WAH',desc:'Skylotec Milan 2.0 Power + Rope 20M',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0049',mod:'WAH',desc:'Skylotec Full Body Harness M/XXL',cat:'Equipment',qty:10},
+  {id:'WAT-BST-0062',mod:'WAH',desc:'Skylotec Milan 2.0 HUB + Rope 20M',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0052',mod:'WAH',desc:'Skylotec Positioning Lanyard',cat:'Equipment',qty:16},
+  {id:'WAT-BST-0048',mod:'WAH',desc:'RUTH LEE Rescue Dummy',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0064',mod:'WAH',desc:'Skylotec Milan 2.0 Power Drill',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0056',mod:'WAH',desc:'Petzl Vent Helmet (White)',cat:'PPE',qty:24},
+  {id:'WAT-BST-0053',mod:'WAH',desc:'3M PROTECTA Self Retracting Lifeline 15M',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0054',mod:'WAH',desc:'Cresto RED PRO X Basic Bag + Rope 25m',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0046',mod:'WAH',desc:'Petzl C072BA02 Full Body Harness',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0050',mod:'WAH',desc:'Skylotec Full Body Harness XS/M',cat:'Equipment',qty:3},
+  {id:'WAT-BST-0051',mod:'WAH',desc:'Skylotec Full Body Harness XXL/5XL',cat:'Equipment',qty:3},
+  {id:'WAT-BST-0061',mod:'WAH',desc:'Skylotec Milan 2.0 Evacuation Device 20M',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0047',mod:'WAH',desc:'Petzl Positioning Lanyard',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0055',mod:'WAH',desc:'Petzl Vent Helmet (Black)',cat:'PPE',qty:6},
+  {id:'WAT-BST-0045',mod:'WAH',desc:'Fixed Length Fall Arrest Lanyard Y Type',cat:'Equipment',qty:4},
+  {id:'WAT-BST-0066',mod:'WAH',desc:'Tracer Line 5mm Rope (Green)',cat:'Equipment',qty:1},
+  {id:'WAT-BST-0059',mod:'WAH',desc:'Petzl Sewn Sling 60cm (Yellow)',cat:'Equipment',qty:6},
+  {id:'WAT-BST-0058',mod:'WAH',desc:'Petzl Sewn Sling 120cm (Green)',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0057',mod:'WAH',desc:'Petzl Sewn Sling 120cm (Green) alt',cat:'Equipment',qty:2},
+  {id:'WAT-BST-0060',mod:'WAH',desc:'Petzl Sewn Sling 80cm (Blue)',cat:'Equipment',qty:2},
+];
+
+// ── STATE ──────────────────────────────────────────────────────
+let db = null;
+let appData = { costs:{}, images:{}, notes:{}, customItems:{}, customNewItems:[], categories:null, modules:null };
+let currency = 'PHP', filterMod = 'ALL', searchQ = '';
+let modalItemId = null, pendingImageData = null;
+let settingsFilterMod = 'ALL';
+let rptMod = 'ALL', rptCat = 'ALL', rptPriced = 'ALL', rptCur = 'PHP';
+
+// Category editor state
+let catAddSelectedColor = CAT_PALETTE[0];
+let catEditSelectedColor = CAT_PALETTE[0];
+let catEditingName = null;
+
+// Module editor state
+let modEditorSelectedColor = MOD_PALETTE[0];
+let modEditingAbbr = null;
+
+// ── INDEXEDDB ──────────────────────────────────────────────────
+function openDB() {
+  return new Promise((res,rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_META)) d.createObjectStore(STORE_META);
+      if (!d.objectStoreNames.contains(STORE_IMG))  d.createObjectStore(STORE_IMG);
+    };
+    r.onsuccess = e => res(e.target.result);
+    r.onerror   = e => rej(e.target.error);
+  });
+}
+function idbGet(store, key) { return new Promise((res,rej) => { const r=db.transaction(store,'readonly').objectStore(store).get(key); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
+function idbPut(store, key, val) { return new Promise((res,rej) => { const r=db.transaction(store,'readwrite').objectStore(store).put(val,key); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
+function idbDelete(store, key) { return new Promise((res,rej) => { const r=db.transaction(store,'readwrite').objectStore(store).delete(key); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
+function idbGetAllKeys(store) { return new Promise((res,rej) => { const r=db.transaction(store,'readonly').objectStore(store).getAllKeys(); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
+
+// ── SUPABASE SYNC HELPERS ──────────────────────────────────────
+async function supaLoadItems() {
+  const { data, error } = await supabase.from('gwo_items').select('id,cost,notes');
+  if (error) { console.warn('Supabase load items error:', error.message); return null; }
+  const costs = {}, notes = {};
+  (data||[]).forEach(r => {
+    if (r.cost  != null) costs[r.id]  = r.cost;
+    if (r.notes != null) notes[r.id]  = r.notes;
+  });
+  return { costs, notes };
+}
+
+async function supaSaveItems(costs, notes) {
+  // Collect all item IDs that have cost or notes
+  const ids = new Set([...Object.keys(costs||{}), ...Object.keys(notes||{})]);
+  if (!ids.size) return;
+  const rows = [...ids].map(id => ({
+    id,
+    cost:  (costs[id]  != null) ? costs[id]  : 0,
+    notes: (notes[id]  != null) ? notes[id]  : '',
+  }));
+  const { error } = await supabase.from('gwo_items').upsert(rows, { onConflict: 'id' });
+  if (error) console.warn('Supabase save items error:', error.message);
+}
+
+async function supaLoadMeta() {
+  const { data, error } = await supabase.from('gwo_meta').select('key,value');
+  if (error) { console.warn('Supabase load meta error:', error.message); return null; }
+  const out = {};
+  (data||[]).forEach(r => { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } });
+  return out;
+}
+
+async function supaSaveMeta(key, value) {
+  const { error } = await supabase.from('gwo_meta').upsert(
+    { key, value: JSON.stringify(value) }, { onConflict: 'key' }
+  );
+  if (error) console.warn('Supabase save meta error:', error.message);
+}
+
+async function supaLoadImages() {
+  const { data, error } = await supabase.from('gwo_images').select('id,data');
+  if (error) { console.warn('Supabase load images error:', error.message); return null; }
+  const images = {};
+  (data||[]).forEach(r => { images[r.id] = r.data; });
+  return images;
+}
+
+async function supaSaveImage(id, data) {
+  const { error } = await supabase.from('gwo_images').upsert({ id, data }, { onConflict: 'id' });
+  if (error) console.warn('Supabase save image error:', error.message);
+}
+
+async function supaDeleteImage(id) {
+  const { error } = await supabase.from('gwo_images').delete().eq('id', id);
+  if (error) console.warn('Supabase delete image error:', error.message);
+}
+
+// ── LOAD DATA (Supabase-first, IndexedDB fallback) ─────────────
+async function loadData() {
+  try {
+    db = await openDB();
+  } catch(e) { console.error('IndexedDB open error:', e); }
+
+  // Try Supabase first
+  try {
+    const [itemResult, metaResult, imageResult] = await Promise.all([
+      supaLoadItems(), supaLoadMeta(), supaLoadImages()
+    ]);
+
+    if (itemResult && metaResult && imageResult) {
+      appData = {
+        costs:          itemResult.costs,
+        notes:          itemResult.notes,
+        images:         imageResult,
+        customItems:    metaResult.customItems    || {},
+        customNewItems: metaResult.customNewItems || [],
+        categories:     metaResult.categories     || null,
+        modules:        metaResult.modules         || null,
+        markups:        metaResult.markups         || {},
+      };
+      // Mirror to IndexedDB as local cache
+      if (db) {
+        try {
+          await idbPut(STORE_META,'costs',          appData.costs);
+          await idbPut(STORE_META,'notes',          appData.notes);
+          await idbPut(STORE_META,'customItems',    appData.customItems);
+          await idbPut(STORE_META,'customNewItems', appData.customNewItems);
+          await idbPut(STORE_META,'categories',     appData.categories);
+          await idbPut(STORE_META,'modules',        appData.modules);
+          await idbPut(STORE_META,'markups',        appData.markups);
+          for (const [k,v] of Object.entries(appData.images||{})) await idbPut(STORE_IMG,k,v);
+        } catch(e) { console.warn('IDB cache write error:', e); }
+      }
+      console.log('✅ Loaded from Supabase');
+      return;
+    }
+  } catch(e) { console.warn('Supabase load failed, falling back to IndexedDB:', e.message); }
+
+  // Fallback: IndexedDB
+  try {
+    if (!db) throw new Error('No DB');
+    const costs          = await idbGet(STORE_META,'costs')          || {};
+    const notes          = await idbGet(STORE_META,'notes')          || {};
+    const customItems    = await idbGet(STORE_META,'customItems')    || {};
+    const customNewItems = await idbGet(STORE_META,'customNewItems') || [];
+    const categories     = await idbGet(STORE_META,'categories')     || null;
+    const modules        = await idbGet(STORE_META,'modules')        || null;
+    const markups        = await idbGet(STORE_META,'markups')        || {};
+    const imgKeys = await idbGetAllKeys(STORE_IMG);
+    const images = {};
+    for (const k of imgKeys) images[k] = await idbGet(STORE_IMG, k);
+    appData = { costs, notes, images, customItems, customNewItems, categories, modules, markups };
+    console.log('⚠️ Loaded from IndexedDB (offline fallback)');
+  } catch(e) {
+    console.error('DB load error:', e);
+    appData = { costs:{}, images:{}, notes:{}, customItems:{}, customNewItems:[], categories:null, modules:null, markups:{} };
+  }
+}
+
+// ── SAVE DATA (IndexedDB + Supabase) ───────────────────────────
+async function saveData() {
+  // Always write to IndexedDB first (instant, local)
+  if (db) {
+    try {
+      await idbPut(STORE_META,'costs',          appData.costs||{});
+      await idbPut(STORE_META,'notes',          appData.notes||{});
+      await idbPut(STORE_META,'customItems',    appData.customItems||{});
+      await idbPut(STORE_META,'customNewItems', appData.customNewItems||[]);
+      await idbPut(STORE_META,'categories',     appData.categories);
+      await idbPut(STORE_META,'modules',        appData.modules);
+      await idbPut(STORE_META,'markups',        appData.markups||{});
+    } catch(e) { console.warn('IDB save error:', e); }
+  }
+  showSaveIndicator(); updateStorageBar();
+
+  // Then sync to Supabase (async, non-blocking)
+  Promise.all([
+    supaSaveItems(appData.costs||{}, appData.notes||{}),
+    supaSaveMeta('customItems',    appData.customItems||{}),
+    supaSaveMeta('customNewItems', appData.customNewItems||[]),
+    supaSaveMeta('categories',     appData.categories||null),
+    supaSaveMeta('modules',        appData.modules||null),
+    supaSaveMeta('markups',        appData.markups||{}),
+  ]).catch(e => console.warn('Supabase sync error:', e));
+}
+
+async function saveImageToDB(id, data) {
+  if (db) { try { await idbPut(STORE_IMG,id,data); } catch(e){} }
+  showSaveIndicator(); updateStorageBar();
+  supaSaveImage(id, data).catch(e => console.warn('Supabase image save error:', e));
+}
+
+async function deleteImageFromDB(id) {
+  if (db) { try { await idbDelete(STORE_IMG,id); } catch(e){} }
+  updateStorageBar();
+  supaDeleteImage(id).catch(e => console.warn('Supabase image delete error:', e));
+}
+
+function showSaveIndicator() {
+  const el = document.getElementById('save-indicator');
+  el.classList.add('show','saved');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2000);
+}
+async function updateStorageBar() {
+  try {
+    let total = new Blob([JSON.stringify(appData.costs||{}), JSON.stringify(appData.notes||{})]).size;
+    for (const k of Object.keys(appData.images||{})) total += (appData.images[k]||'').length * 0.75;
+    const kb = (total/1024).toFixed(1), mb = (total/1048576).toFixed(2);
+    document.getElementById('stor-fill').style.width = '0%';
+    document.getElementById('stor-size').textContent = total > 1048576 ? mb+' MB' : kb+' KB';
+    const count = Object.keys(appData.costs||{}).filter(k=>appData.costs[k]>0).length
+                + Object.keys(appData.images||{}).length
+                + Object.keys(appData.notes||{}).filter(k=>appData.notes[k]).length;
+    document.getElementById('stor-items-saved').textContent = count + ' fields saved';
+    document.getElementById('stor-origin').textContent = location.origin === 'null' ? 'file:// (local)' : location.origin;
+    document.getElementById('stor-key').textContent = DB_NAME;
+  } catch(e){}
+}
+
+// ── CATEGORIES ─────────────────────────────────────────────────
+function getCategories() {
+  return (appData.categories && appData.categories.length > 0) ? appData.categories : JSON.parse(JSON.stringify(DEFAULT_CATS));
+}
+function getCatNames() { return getCategories().map(c => c.name); }
+function getCatByName(name) { return getCategories().find(c => c.name === name); }
+function getCatColor(name) { const c = getCatByName(name); return c ? c.color : '#8b90a0'; }
+function isDefaultCat(name) { const c = getCatByName(name); return c ? !!c.isDefault : false; }
+
+// ── MODULES ────────────────────────────────────────────────────
+function getModules() {
+  return (appData.modules && appData.modules.length > 0) ? appData.modules : JSON.parse(JSON.stringify(DEFAULT_MODULES));
+}
+function getModByAbbr(abbr) { return getModules().find(m => m.abbr === abbr); }
+function getModColor(abbr) { const m = getModByAbbr(abbr); return m ? m.color : '#6b7280'; }
+function getModName(abbr) { const m = getModByAbbr(abbr); return m ? m.name : abbr; }
+function getModAbbrs() { return getModules().map(m => m.abbr); }
+function itemCountForMod(abbr) { return getEffectiveItems().filter(i => i.mod === abbr).length; }
+function hex2bg(hex, alpha) {
+  // convert hex color to rgba with alpha for light tinted backgrounds
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function renderModuleGrid() {
+  const grid = document.getElementById('mod-grid'); if (!grid) return;
+  const mods = getModules(); grid.innerHTML = '';
+  mods.forEach(mod => {
+    const count = itemCountForMod(mod.abbr);
+    const card = document.createElement('div');
+    card.className = 'mod-card';
+    card.style.border = `1px solid ${hex2bg(mod.color, 0.25)}`;
+    card.style.cssText += `border-left:4px solid ${mod.color};`;
+    card.innerHTML = `
+      <div class="mod-icon" style="background:${hex2bg(mod.color,0.12)};color:${mod.color}">${mod.abbr}</div>
+      <div class="mod-info">
+        <div class="mod-abbr" style="color:${mod.color}">${mod.abbr}</div>
+        <div class="mod-name">${mod.name}</div>
+        <div class="mod-count">${count} item${count!==1?'s':''}</div>
+      </div>
+      <div class="mod-actions">
+        ${mod.isDefault?'<span class="mod-default-badge">Default</span>':''}
+        <button class="mod-edit-btn" onclick="openModuleEditor('${mod.abbr}')">Edit</button>
+        ${!mod.isDefault?`<button class="mod-del-btn" onclick="deleteModule('${mod.abbr}')">Delete</button>`:''}
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function refreshAllModuleUI() {
+  // Refresh all filter buttons, summary bar, progress section, markup module cards, item-editor module select
+  refreshDashboardModuleFilters();
+  refreshSummaryBar();
+  refreshProgressCards();
+  refreshMarkupModuleCards();
+  refreshItemEditorModSelect();
+  refreshRptModFilters();
+  refreshSettingsModFilters();
+  updateTotals();
+}
+
+function refreshDashboardModuleFilters() {
+  const mf = document.querySelector('#panel-dashboard .module-filter');
+  if (!mf) return;
+  const mods = getModules();
+  mf.innerHTML = `<button class="f-btn ${filterMod==='ALL'?'active-all':''}" onclick="filterModule('ALL',this)">All</button>`;
+  mods.forEach(m => {
+    const cls = filterMod===m.abbr ? 'f-btn active-mod' : 'f-btn';
+    mf.innerHTML += `<button class="${cls}" data-mod="${m.abbr}" style="${filterMod===m.abbr?`background:${hex2bg(m.color,.12)};color:${m.color};border-color:${hex2bg(m.color,.4)};box-shadow:var(--shadow-sm)`:''}" onclick="filterModule('${m.abbr}',this)">${m.abbr}</button>`;
+  });
+}
+
+function refreshSettingsModFilters() {
+  const mf = document.querySelector('#panel-settings .module-filter');
+  if (!mf) return;
+  const mods = getModules();
+  mf.innerHTML = `<button class="f-btn ${settingsFilterMod==='ALL'?'active-all':''}" onclick="filterSettings('ALL',this)">All</button>`;
+  mods.forEach(m => {
+    const active = settingsFilterMod===m.abbr;
+    mf.innerHTML += `<button class="f-btn${active?' active-mod':''}" data-mod="${m.abbr}" style="${active?`background:${hex2bg(m.color,.12)};color:${m.color};border-color:${hex2bg(m.color,.4)};box-shadow:var(--shadow-sm)`:''}" onclick="filterSettings('${m.abbr}',this)">${m.abbr}</button>`;
+  });
+}
+
+function refreshRptModFilters() {
+  const row = document.getElementById('rpt-mod-filters'); if (!row) return;
+  const mods = getModules();
+  row.innerHTML = `<button class="rpt-btn ${rptMod==='ALL'?'active':''}" onclick="rptFilter('mod','ALL',this)">All</button>`;
+  mods.forEach(m => {
+    const active = rptMod === m.abbr;
+    row.innerHTML += `<button class="rpt-btn${active?' active-mod':''}" data-mod="${m.abbr}" style="${active?`background:${hex2bg(m.color,.12)};color:${m.color};border-color:${hex2bg(m.color,.4)};box-shadow:var(--shadow-sm)`:''}" onclick="rptFilter('mod','${m.abbr}',this)">${m.abbr}</button>`;
+  });
+}
+
+function refreshSummaryBar() {
+  const bar = document.getElementById('summary-bar-dynamic'); if (!bar) return;
+  const mods = getModules();
+  bar.innerHTML = '';
+  mods.forEach(m => {
+    const cell = document.createElement('div');
+    cell.className = 'sum-cell';
+    cell.id = `sum-cell-${m.abbr}`;
+    cell.style.cssText = `--mod-color:${m.color}`;
+    cell.innerHTML = `<div class="sum-lbl">${m.name}</div><div class="sum-val" id="sum-${m.abbr}" style="color:${m.color}">—</div>`;
+    cell.style.cssText += `;--accent-color:${m.color}`;
+    // bottom border trick via inline pseudo — use box-shadow instead
+    cell.setAttribute('data-color', m.color);
+    bar.appendChild(cell);
+  });
+  // apply bottom accent via JS since ::before can't be dynamic
+  bar.querySelectorAll('.sum-cell').forEach(c => {
+    const color = c.dataset.color;
+    c.style.boxShadow = `inset 0 -2px 0 ${color}`;
+  });
+}
+
+function refreshProgressCards() {
+  const sec = document.getElementById('progress-section-dynamic'); if (!sec) return;
+  const mods = getModules();
+  sec.innerHTML = '';
+  mods.forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'prog-card';
+    const allItems = getEffectiveItems().filter(i => i.mod === m.abbr);
+    card.innerHTML = `
+      <div class="prog-header">
+        <span class="prog-name" style="color:${m.color}">${m.abbr} — ${m.name}</span>
+        <span class="prog-pct" id="pct-${m.abbr}">0%</span>
+      </div>
+      <div class="prog-bar-bg"><div class="prog-bar-fill" id="bar-${m.abbr}" style="width:0%;background:${m.color}"></div></div>
+      <div class="prog-stats">
+        <div class="prog-stat"><span class="lbl">Items</span>${allItems.length}</div>
+        <div class="prog-stat" style="text-align:right"><span class="lbl">Subtotal</span><span id="prog-val-${m.abbr}" style="color:${m.color};font-family:var(--mono)">—</span></div>
+      </div>`;
+    sec.appendChild(card);
+  });
+}
+
+function refreshMarkupModuleCards() {
+  const grid = document.getElementById('markup-module-grid-dynamic'); if (!grid) return;
+  const mods = getModules();
+  grid.innerHTML = '';
+  mods.forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'markup-module-card';
+    card.style.borderColor = hex2bg(m.color, 0.25);
+    card.innerHTML = `
+      <div class="markup-module-name" style="color:${m.color}">${m.abbr} — ${m.name}</div>
+      <div class="markup-input-wrap">
+        <input type="number" id="markup-${m.abbr}" class="markup-input" placeholder="0" min="0" max="500" step="0.1" oninput="applyMarkups()">
+        <span class="markup-pct-symbol">%</span>
+      </div>
+      <div class="markup-module-total" id="mktot-${m.abbr}">—</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function refreshItemEditorModSelect() {
+  const sel = document.getElementById('ie-mod'); if (!sel) return;
+  const cur = sel.value;
+  const mods = getModules();
+  sel.innerHTML = mods.map(m => `<option value="${m.abbr}"${m.abbr===cur?' selected':''}>${m.abbr} — ${m.name}</option>`).join('');
+}
+
+// ── MODULE EDITOR ──────────────────────────────────────────────
+function openModuleEditor(abbr) {
+  modEditingAbbr = abbr;
+  const mod = abbr ? getModByAbbr(abbr) : null;
+  const isNew = !mod;
+  document.getElementById('mod-editor-title').textContent = isNew ? 'Add New Module' : 'Edit Module';
+  document.getElementById('me-abbr').value = mod ? mod.abbr : '';
+  document.getElementById('me-abbr').disabled = !!mod && mod.isDefault;
+  document.getElementById('me-name').value = mod ? mod.name : '';
+  modEditorSelectedColor = mod ? mod.color : MOD_PALETTE[0];
+  document.getElementById('me-error').textContent = '';
+  renderModPalette();
+  updateModPreview();
+  document.getElementById('mod-editor-overlay').classList.add('open');
+  (mod ? document.getElementById('me-name') : document.getElementById('me-abbr')).focus();
+}
+function closeModuleEditor() { document.getElementById('mod-editor-overlay').classList.remove('open'); modEditingAbbr = null; }
+
+function renderModPalette() {
+  const p = document.getElementById('me-palette'); if (!p) return;
+  p.innerHTML = MOD_PALETTE.map(c => `<div class="mod-color-opt${c===modEditorSelectedColor?' selected':''}" style="background:${c}" onclick="selectModColor('${c}')"></div>`).join('');
+}
+function selectModColor(c) { modEditorSelectedColor = c; renderModPalette(); updateModPreview(); }
+function updateModPreview() {
+  const abbr = document.getElementById('me-abbr')?.value || 'TAG';
+  document.getElementById('me-color-preview').style.background = modEditorSelectedColor;
+  const tag = document.getElementById('mod-editor-preview-tag');
+  if (tag) { tag.style.background = hex2bg(modEditorSelectedColor,.12); tag.style.color = modEditorSelectedColor; tag.textContent = abbr||'TAG'; }
+}
+
+function saveModuleEditor() {
+  const abbr = document.getElementById('me-abbr').value.trim().toUpperCase();
+  const name = document.getElementById('me-name').value.trim();
+  const err  = document.getElementById('me-error');
+  if (!abbr || abbr.length < 2) { err.textContent = 'Abbreviation must be 2–6 characters.'; return; }
+  if (!name) { err.textContent = 'Module name is required.'; return; }
+  const mods = getModules();
+  const isNew = !modEditingAbbr;
+  if (isNew) {
+    if (mods.find(m => m.abbr === abbr)) { err.textContent = 'Module abbreviation already exists.'; return; }
+    mods.push({ abbr, name, color: modEditorSelectedColor, isDefault: false });
+  } else {
+    const idx = mods.findIndex(m => m.abbr === modEditingAbbr);
+    if (idx >= 0) { mods[idx].name = name; mods[idx].color = modEditorSelectedColor; if (!mods[idx].isDefault) mods[idx].abbr = abbr; }
+    // if abbr changed, rename in all custom items
+    if (modEditingAbbr !== abbr && !mods[idx]?.isDefault) {
+      (appData.customNewItems||[]).forEach(i => { if(i.mod===modEditingAbbr) i.mod=abbr; });
+      Object.values(appData.customItems||{}).forEach(v => { if(v.mod===modEditingAbbr) v.mod=abbr; });
+    }
+  }
+  appData.modules = mods;
+  saveData();
+  closeModuleEditor();
+  renderModuleGrid();
+  refreshAllModuleUI();
+  renderAll();
+}
+
+function deleteModule(abbr) {
+  const count = itemCountForMod(abbr);
+  if (count > 0) { alert(`Cannot delete "${abbr}" — ${count} item${count!==1?'s':''} use this module. Reassign them first in Item Management.`); return; }
+  appData.modules = getModules().filter(m => m.abbr !== abbr);
+  saveData();
+  if (filterMod === abbr) filterMod = 'ALL';
+  if (settingsFilterMod === abbr) settingsFilterMod = 'ALL';
+  if (rptMod === abbr) rptMod = 'ALL';
+  renderModuleGrid();
+  refreshAllModuleUI();
+  renderAll();
+}
+
+function itemCountForCat(name) {
+  return getEffectiveItems().filter(i => i.cat === name).length;
+}
+
+function renderCategoryGrid() {
+  const grid = document.getElementById('cat-grid');
+  if (!grid) return;
+  const cats = getCategories();
+  grid.innerHTML = '';
+  cats.forEach(cat => {
+    const count = itemCountForCat(cat.name);
+    const div = document.createElement('div');
+    div.className = 'cat-card';
+    div.innerHTML = `
+      <div class="cat-color-dot" style="background:${cat.color}"></div>
+      <div class="cat-name" title="${cat.name}">${cat.name}</div>
+      <div class="cat-count">${count} item${count!==1?'s':''}</div>
+      ${cat.isDefault ? '<span class="cat-default-badge">Default</span>' : ''}
+      <button class="cat-edit-btn" onclick="openCategoryEdit('${cat.name.replace(/'/g,"\\'")}')">Edit</button>
+      ${!cat.isDefault || count===0 ? `<button class="cat-del-btn" onclick="deleteCategory('${cat.name.replace(/'/g,"\\'")}')">Del</button>` : ''}
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// ── CATEGORY ADD FORM ──────────────────────────────────────────
+function showAddCategoryForm() {
+  catAddSelectedColor = CAT_PALETTE[0];
+  document.getElementById('cat-add-input').value = '';
+  document.getElementById('cat-add-err').textContent = '';
+  renderColorPicker('cat-add-colors', 'add');
+  document.getElementById('cat-add-form').style.display = 'block';
+  hideCategoryEditForm();
+  document.getElementById('cat-add-input').focus();
+}
+function hideAddCategoryForm() { document.getElementById('cat-add-form').style.display = 'none'; }
+
+function saveCategoryAdd() {
+  const name = document.getElementById('cat-add-input').value.trim();
+  const err  = document.getElementById('cat-add-err');
+  if (!name) { err.textContent = 'Name is required.'; return; }
+  if (getCatNames().map(n=>n.toLowerCase()).includes(name.toLowerCase())) { err.textContent = 'Category already exists.'; return; }
+  err.textContent = '';
+  const cats = getCategories();
+  cats.push({ name, color: catAddSelectedColor, isDefault: false });
+  appData.categories = cats;
+  saveData();
+  hideAddCategoryForm();
+  renderCategoryGrid();
+  populateCategorySelects();
+  refreshRptCatFilters();
+}
+
+// ── CATEGORY EDIT FORM ─────────────────────────────────────────
+function openCategoryEdit(name) {
+  catEditingName = name;
+  const cat = getCatByName(name);
+  catEditSelectedColor = cat ? cat.color : CAT_PALETTE[0];
+  document.getElementById('cat-edit-label').textContent = name;
+  document.getElementById('cat-edit-input').value = name;
+  document.getElementById('cat-edit-err').textContent = '';
+  renderColorPicker('cat-edit-colors', 'edit');
+  document.getElementById('cat-edit-form').style.display = 'block';
+  hideAddCategoryForm();
+  document.getElementById('cat-edit-input').focus();
+}
+function hideCategoryEditForm() {
+  document.getElementById('cat-edit-form').style.display = 'none';
+  catEditingName = null;
+}
+
+function saveCategoryEdit() {
+  const newName = document.getElementById('cat-edit-input').value.trim();
+  const err = document.getElementById('cat-edit-err');
+  if (!newName) { err.textContent = 'Name is required.'; return; }
+  const cats = getCategories();
+  const conflict = cats.find(c => c.name.toLowerCase() === newName.toLowerCase() && c.name !== catEditingName);
+  if (conflict) { err.textContent = 'Another category with this name already exists.'; return; }
+  err.textContent = '';
+  const oldName = catEditingName;
+  // Update the category
+  const idx = cats.findIndex(c => c.name === oldName);
+  if (idx >= 0) { cats[idx].name = newName; cats[idx].color = catEditSelectedColor; }
+  appData.categories = cats;
+  // Rename in all items
+  renameCategoryInItems(oldName, newName);
+  saveData();
+  hideCategoryEditForm();
+  renderCategoryGrid();
+  populateCategorySelects();
+  refreshRptCatFilters();
+  renderTable();
+  renderSettingsTable();
+}
+
+function deleteCategory(name) {
+  const count = itemCountForCat(name);
+  if (count > 0) { alert(`Cannot delete "${name}" — ${count} item${count!==1?'s are':' is'} using this category. Reassign them first.`); return; }
+  const cats = getCategories().filter(c => c.name !== name);
+  appData.categories = cats;
+  saveData();
+  renderCategoryGrid();
+  populateCategorySelects();
+  refreshRptCatFilters();
+}
+
+function renameCategoryInItems(oldName, newName) {
+  // Update customNewItems
+  (appData.customNewItems||[]).forEach(i => { if (i.cat === oldName) i.cat = newName; });
+  // Update customItems overrides
+  Object.values(appData.customItems||{}).forEach(v => { if (v.cat === oldName) v.cat = newName; });
+}
+
+// ── COLOR PICKER ───────────────────────────────────────────────
+function renderColorPicker(containerId, mode) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const selectedColor = mode === 'add' ? catAddSelectedColor : catEditSelectedColor;
+  container.innerHTML = CAT_PALETTE.map(c =>
+    `<div class="cat-color-opt${c===selectedColor?' selected':''}" style="background:${c}" 
+       title="${c}" onclick="selectColor('${c}','${mode}','${containerId}')"></div>`
+  ).join('');
+}
+function selectColor(color, mode, containerId) {
+  if (mode === 'add') catAddSelectedColor = color;
+  else catEditSelectedColor = color;
+  renderColorPicker(containerId, mode);
+}
+
+// ── POPULATE CATEGORY SELECTS ──────────────────────────────────
+function populateCategorySelects() {
+  const cats = getCatNames();
+  const sel = document.getElementById('ie-cat');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = cats.map(c => `<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('');
+}
+
+// ── REPORT CAT FILTERS ─────────────────────────────────────────
+function refreshRptCatFilters() {
+  const row = document.getElementById('rpt-cat-filters');
+  if (!row) return;
+  const cats = getCatNames();
+  // If current rptCat no longer exists, reset
+  if (rptCat !== 'ALL' && !cats.includes(rptCat)) rptCat = 'ALL';
+  row.innerHTML = `<button class="rpt-btn${rptCat==='ALL'?' active':''}" onclick="rptFilter('cat','ALL',this)">All</button>`
+    + cats.map(c => `<button class="rpt-btn${rptCat===c?' active':''}" onclick="rptFilter('cat','${c.replace(/'/g,"\\'")}',this)">${c}</button>`).join('');
+}
+
+// ── HELPERS ────────────────────────────────────────────────────
+function highlight(text, q) {
+  if (!q) return text;
+  const re = new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
+  return text.replace(re,'<mark class="highlight">$1</mark>');
+}
+function matches(item, q) {
+  if (!q) return true;
+  const l = q.toLowerCase();
+  return item.desc.toLowerCase().includes(l)||item.id.toLowerCase().includes(l)||item.cat.toLowerCase().includes(l)||item.mod.toLowerCase().includes(l);
+}
+function getUnitCost(id) { const v=parseFloat(appData.costs[id]); return isNaN(v)?0:v; }
+function fmt(val) {
+  if (!val||val===0) return '—';
+  const sym = currency==='PHP'?'₱':'$', v=currency==='PHP'?val:val/RATE;
+  return sym+v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+function fmtCur(val, cur) {
+  if (!val||val===0) return '—';
+  const sym = cur==='PHP'?'₱':'$', v=cur==='PHP'?val:val/RATE;
+  return sym+v.toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+
+// ── EFFECTIVE ITEMS ────────────────────────────────────────────
+function getEffectiveItems() {
+  const overrides = appData.customItems||{};
+  const customNew  = appData.customNewItems||[];
+  const base = ITEMS.map(it => overrides[it.id] ? Object.assign({},it,overrides[it.id]) : it);
+  return [...base, ...customNew];
+}
+
+// ── RENDER TABLE ───────────────────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  let lastMod = null, shown = 0;
+  const q = searchQ.trim();
+  const items = getEffectiveItems();
+  items.forEach(item => {
+    if (filterMod !== 'ALL' && item.mod !== filterMod) return;
+    if (!matches(item, q)) return;
+    shown++;
+    if (item.mod !== lastMod) {
+      const mod = getModByAbbr(item.mod);
+      const label = mod ? `${mod.abbr} — ${mod.name}` : item.mod;
+      const gr = document.createElement('tr'); gr.className='group-header';
+      gr.innerHTML=`<td colspan="8">${label}</td>`;
+      tbody.appendChild(gr); lastMod = item.mod;
+    }
+    const uc = getUnitCost(item.id), line = uc*item.qty;
+    const hasImg = !!(appData.images&&appData.images[item.id]);
+    const hasNotes = !!(appData.notes&&appData.notes[item.id]);
+    const imgSrc = hasImg ? appData.images[item.id] : '';
+    const catColor = getCatColor(item.cat);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="img-cell">
+        <button class="img-thumb-btn${hasImg?' has-img':''}${hasNotes?' has-notes':''}"
+          id="imgbtn-${item.id}" onclick="openModal('${item.id}')" title="Upload image / notes">
+          ${hasImg?`<img src="${imgSrc}" alt="${item.desc}">`:`
+            <svg class="upload-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+            </svg>`}
+          <span class="has-img-dot"></span><span class="notes-dot"></span>
+        </button>
+      </td>
+      <td><span class="module-tag tag-${item.mod.toLowerCase()}">${item.mod}</span></td>
+      <td class="code-cell">${highlight(item.id,q)}</td>
+      <td class="desc-cell">${highlight(item.desc,q)}</td>
+      <td><span class="cat-badge" style="background:${catColor}22;color:${catColor};border:1px solid ${catColor}44">${highlight(item.cat,q)}</span></td>
+      <td class="qty-cell">${item.qty}</td>
+      <td><div class="cost-input-wrap">
+        <input type="number" class="cost-input${uc>0?' filled':''}"
+          id="inp-${item.id}" value="${uc||''}" placeholder="0" min="0" step="1"
+          oninput="onCostChange('${item.id}',this)">
+      </div></td>
+      <td class="total-cell${uc>0?' has-value':''}" id="tc-${item.id}">${uc>0?fmt(line):'—'}</td>`;
+    tbody.appendChild(tr);
+  });
+  if (shown===0) {
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td colspan="8" class="no-results">No items match "<strong>${q}</strong>"</td>`;
+    tbody.appendChild(tr);
+  }
+  const total = items.filter(i=>filterMod==='ALL'||i.mod===filterMod).length;
+  const countEl = document.getElementById('search-count');
+  countEl.textContent = q ? `${shown} of ${total} items` : '';
+}
+
+function getMarkupPcts() {
+  // Always read from appData (persisted) — DOM inputs may not exist if Markup tab is hidden
+  const mu = appData.markups || {};
+  const globalPct = mu.global || 0;
+  const modPcts = {};
+  getModules().forEach(m => { modPcts[m.abbr] = (mu.modules && mu.modules[m.abbr]) || 0; });
+  const itemPcts = mu.items || {};
+  return { globalPct, modPcts, itemPcts };
+}
+
+function getEffectivePct(itemId, modAbbr, markupPcts) {
+  const { globalPct, modPcts, itemPcts } = markupPcts;
+  if ((itemPcts[itemId] || 0) > 0) return itemPcts[itemId];
+  if ((modPcts[modAbbr] || 0) > 0) return modPcts[modAbbr];
+  return globalPct;
+}
+
+function updateTotals() {
+  const items = getEffectiveItems();
+  const mods = getModules();
+  const markupPcts = getMarkupPcts();
+  const hasMarkup = markupPcts.globalPct > 0
+    || Object.values(markupPcts.modPcts).some(p => p > 0)
+    || Object.values(markupPcts.itemPcts).some(p => p > 0);
+  const totals = {};
+  let filled = 0;
+  mods.forEach(m => totals[m.abbr] = 0);
+  items.forEach(item => {
+    const uc = getUnitCost(item.id);
+    const effPct = getEffectivePct(item.id, item.mod, markupPcts);
+    const adjUC = uc > 0 ? uc * (1 + effPct / 100) : 0;
+    const line = adjUC * item.qty;
+    const rawLine = uc * item.qty;
+    if (totals[item.mod] !== undefined) totals[item.mod] += line;
+    else totals[item.mod] = line;
+    if (uc > 0) filled++;
+    // Dashboard table shows raw cost; markup affects summary bar / progress only
+    const tc = document.getElementById('tc-' + item.id);
+    if (tc) { tc.textContent = uc > 0 ? fmt(rawLine) : '—'; tc.className = 'total-cell' + (uc > 0 ? ' has-value' : ''); }
+  });
+  const totAll = Object.values(totals).reduce((a, b) => a + b, 0);
+  const sumTotalEl = document.getElementById('sum-total');
+  if (sumTotalEl) {
+    sumTotalEl.textContent = totAll > 0 ? fmt(totAll) : '—';
+    // Show markup badge on total if markup is active
+    const badge = document.getElementById('sum-markup-badge');
+    if (badge) badge.style.display = hasMarkup ? 'inline' : 'none';
+  }
+  mods.forEach(m => {
+    const el = document.getElementById('sum-' + m.abbr);
+    if (el) el.textContent = totals[m.abbr] > 0 ? fmt(totals[m.abbr]) : '—';
+  });
+  document.getElementById('sum-items').textContent = filled + ' / ' + items.length;
+  mods.forEach(m => {
+    const all = items.filter(i => i.mod === m.abbr);
+    const f = all.filter(i => getUnitCost(i.id) > 0).length;
+    const pct = all.length ? Math.round(f / all.length * 100) : 0;
+    const bar = document.getElementById('bar-' + m.abbr);
+    const pctEl = document.getElementById('pct-' + m.abbr);
+    const valEl = document.getElementById('prog-val-' + m.abbr);
+    if (bar) bar.style.width = pct + '%';
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (valEl) valEl.textContent = totals[m.abbr] > 0 ? fmt(totals[m.abbr]) : '—';
+  });
+}
+
+// ── EVENTS ────────────────────────────────────────────────────
+function onSearch(val){ searchQ=val; document.getElementById('search-clear').style.display=val?'block':'none'; renderTable(); }
+function clearSearch(){ searchQ=''; document.getElementById('search-input').value=''; document.getElementById('search-clear').style.display='none'; document.getElementById('search-count').textContent=''; renderTable(); }
+function onCostChange(id,el){ if(!appData.costs)appData.costs={}; appData.costs[id]=parseFloat(el.value)||0; el.classList.toggle('filled',appData.costs[id]>0); updateTotals(); saveData(); }
+function filterModule(mod,btn){
+  filterMod=mod;
+  refreshDashboardModuleFilters();
+  renderTable();
+}
+function setCurrency(cur,btn){ currency=cur; document.querySelectorAll('.c-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); updateTotals(); renderTable(); }
+
+// ── IMAGE MODAL ────────────────────────────────────────────────
+function openModal(itemId) {
+  modalItemId=itemId; pendingImageData=null;
+  const item=getEffectiveItems().find(i=>i.id===itemId);
+  document.getElementById('modal-item-name').textContent=item.desc;
+  document.getElementById('modal-item-code').textContent=item.id;
+  const imgSrc=appData.images&&appData.images[itemId];
+  const modalImg=document.getElementById('modal-img'), noImg=document.getElementById('modal-no-img');
+  if(imgSrc){modalImg.src=imgSrc;modalImg.style.display='block';noImg.style.display='none';document.getElementById('remove-img-btn').classList.add('visible');}
+  else{modalImg.src='';modalImg.style.display='none';noImg.style.display='flex';document.getElementById('remove-img-btn').classList.remove('visible');}
+  setPendingState(false);
+  document.getElementById('notes-input').value=(appData.notes&&appData.notes[itemId])||'';
+  document.getElementById('file-input-modal').value='';
+  document.getElementById('img-modal').classList.add('open');
+}
+function closeModal(e){ if(e.target===document.getElementById('img-modal'))closeModalDirect(); }
+function closeModalDirect(){ document.getElementById('img-modal').classList.remove('open'); modalItemId=null; }
+function setPendingState(p){
+  document.getElementById('pending-badge').classList.toggle('show',p);
+  document.getElementById('modal-preview').classList.toggle('has-pending',p);
+  document.getElementById('save-img-btn').classList.toggle('show',p);
+  document.getElementById('cancel-img-btn').classList.toggle('show',p);
+  if(p)document.getElementById('remove-img-btn').classList.remove('visible');
+}
+function handleFileUpload(e){
+  const file=e.target.files[0]; if(!file||!modalItemId)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=function(){
+      const canvas=document.createElement('canvas'),MAX=900;
+      let w=img.width,h=img.height;
+      if(w>MAX||h>MAX){if(w>h){h=Math.round(h*MAX/w);w=MAX;}else{w=Math.round(w*MAX/h);h=MAX;}}
+      canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h);
+      pendingImageData=canvas.toDataURL('image/jpeg',0.88);
+      const mi=document.getElementById('modal-img');mi.src=pendingImageData;mi.style.display='block';
+      document.getElementById('modal-no-img').style.display='none';setPendingState(true);
+    };img.src=ev.target.result;
+  };reader.readAsDataURL(file);
+}
+function saveImage(){
+  if(!pendingImageData||!modalItemId)return;
+  if(!appData.images)appData.images={};
+  appData.images[modalItemId]=pendingImageData;
+  saveImageToDB(modalItemId,pendingImageData);
+  pendingImageData=null;setPendingState(false);
+  document.getElementById('remove-img-btn').classList.add('visible');
+  updateThumb(modalItemId);
+}
+function cancelImage(){
+  if(!modalItemId)return; pendingImageData=null;
+  const imgSrc=appData.images&&appData.images[modalItemId];
+  const mi=document.getElementById('modal-img');
+  if(imgSrc){mi.src=imgSrc;mi.style.display='block';document.getElementById('modal-no-img').style.display='none';document.getElementById('remove-img-btn').classList.add('visible');}
+  else{mi.src='';mi.style.display='none';document.getElementById('modal-no-img').style.display='flex';document.getElementById('remove-img-btn').classList.remove('visible');}
+  setPendingState(false);document.getElementById('file-input-modal').value='';
+}
+function removeImage(){
+  if(!modalItemId)return;
+  if(appData.images)delete appData.images[modalItemId];
+  deleteImageFromDB(modalItemId);
+  document.getElementById('modal-img').style.display='none';document.getElementById('modal-no-img').style.display='flex';document.getElementById('remove-img-btn').classList.remove('visible');
+  updateThumb(modalItemId);
+}
+function onNotesChange(val){
+  if(!modalItemId)return;
+  if(!appData.notes)appData.notes={}; appData.notes[modalItemId]=val; saveData();
+  const btn=document.getElementById('imgbtn-'+modalItemId); if(btn)btn.classList.toggle('has-notes',!!val);
+}
+function updateThumb(id){
+  const btn=document.getElementById('imgbtn-'+id); if(!btn)return;
+  const hasImg=!!(appData.images&&appData.images[id]), hasNotes=!!(appData.notes&&appData.notes[id]);
+  btn.classList.toggle('has-img',hasImg); btn.classList.toggle('has-notes',hasNotes);
+  if(hasImg){btn.innerHTML=`<img src="${appData.images[id]}" alt=""><span class="has-img-dot"></span><span class="notes-dot"></span>`;}
+  else{btn.innerHTML=`<svg class="upload-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span class="has-img-dot"></span><span class="notes-dot"></span>`;}
+}
+
+// ── CLEAR ALL ─────────────────────────────────────────────────
+function confirmClearAll(){ document.getElementById('confirm-modal').classList.add('open'); }
+function closeConfirm(){ document.getElementById('confirm-modal').classList.remove('open'); }
+async function doClearAll(){
+  appData={costs:{},images:{},notes:{},customItems:appData.customItems||{},customNewItems:appData.customNewItems||[],categories:appData.categories};
+  try { await idbPut(STORE_META,'costs',{}); await idbPut(STORE_META,'notes',{}); const imgKeys=await idbGetAllKeys(STORE_IMG); for(const k of imgKeys)await idbDelete(STORE_IMG,k); } catch(e){}
+  closeConfirm(); renderTable(); updateTotals(); updateStorageBar();
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────
+function exportCSV(){
+  let csv='Module,Code,Description,Category,Qty,Unit Cost (PHP),Line Total (PHP),Unit Cost (USD),Line Total (USD),Notes\n';
+  getEffectiveItems().forEach(i=>{
+    const uc=getUnitCost(i.id), notes=(appData.notes&&appData.notes[i.id])?appData.notes[i.id].replace(/"/g,'""'):'';
+    csv+=`${i.mod},"${i.id}","${i.desc}",${i.cat},${i.qty},${uc.toFixed(2)},${(uc*i.qty).toFixed(2)},${(uc/RATE).toFixed(2)},${(uc*i.qty/RATE).toFixed(2)},"${notes}"\n`;
+  });
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='GWO_Equipment_Cost_Estimate.csv'; a.click();
+}
+
+// ── EXPORT / IMPORT DB ────────────────────────────────────────
+async function exportDB(){
+  try {
+    const imgKeys=await idbGetAllKeys(STORE_IMG), images={};
+    for(const k of imgKeys)images[k]=await idbGet(STORE_IMG,k);
+    const snap={_version:1,_exported:new Date().toISOString(),costs:appData.costs||{},notes:appData.notes||{},customItems:appData.customItems||{},customNewItems:appData.customNewItems||[],categories:appData.categories,images};
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(snap,null,2)],{type:'application/json'}));
+    a.download='GWO_BST_backup_'+new Date().toISOString().slice(0,10)+'.json'; a.click(); URL.revokeObjectURL(a.href); showSaveIndicator();
+  }catch(e){alert('Export failed: '+e.message);}
+}
+let pendingImportData=null;
+function triggerImport(){ document.getElementById('import-file-input').value=''; document.getElementById('import-file-input').click(); }
+function onImportFileChosen(e){
+  const file=e.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{ pendingImportData=JSON.parse(ev.target.result); document.getElementById('import-file-name').textContent=file.name; document.getElementById('import-overlay').classList.add('open'); }
+    catch{alert('Invalid JSON file.');}
+  };reader.readAsText(file);
+}
+function closeImport(){ pendingImportData=null; document.getElementById('import-overlay').classList.remove('open'); }
+async function confirmImport(){
+  if(!pendingImportData)return;
+  try{
+    const d=pendingImportData;
+    await idbPut(STORE_META,'costs',d.costs||{});
+    await idbPut(STORE_META,'notes',d.notes||{});
+    await idbPut(STORE_META,'customItems',d.customItems||{});
+    await idbPut(STORE_META,'customNewItems',d.customNewItems||[]);
+    await idbPut(STORE_META,'categories',d.categories||null);
+    const oldKeys=await idbGetAllKeys(STORE_IMG); for(const k of oldKeys)await idbDelete(STORE_IMG,k);
+    for(const[k,v] of Object.entries(d.images||{}))await idbPut(STORE_IMG,k,v);
+    appData={costs:d.costs||{},notes:d.notes||{},images:d.images||{},customItems:d.customItems||{},customNewItems:d.customNewItems||[],categories:d.categories||null};
+    closeImport(); renderAll(); showSaveIndicator();
+  }catch(e){alert('Import failed: '+e.message);}
+}
+
+// ── REPORT ────────────────────────────────────────────────────
+function rptFilter(type,val,btn){
+  if(type==='mod')   { rptMod=val; refreshRptModFilters(); }
+  if(type==='cat')   { rptCat=val; document.querySelectorAll('#rpt-cat-filters .rpt-btn').forEach(b=>b.className='rpt-btn'); btn.className='rpt-btn active'; }
+  if(type==='priced'){ rptPriced=val; document.querySelectorAll('[id^="rfs-"]').forEach(b=>b.className='rpt-btn'); btn.className='rpt-btn active'; }
+  renderReport();
+}
+function rptSetCurrency(cur,btn){ rptCur=cur; document.querySelectorAll('[id^="rfc-php"],[id^="rfc-usd"]').forEach(b=>b.className='rpt-btn'); btn.className='rpt-btn active'; renderReport(); }
+function getRptItems(){
+  return getEffectiveItems().filter(item=>{
+    if(rptMod!=='ALL'&&item.mod!==rptMod)return false;
+    if(rptCat!=='ALL'&&item.cat!==rptCat)return false;
+    const uc=getUnitCost(item.id);
+    if(rptPriced==='PRICED'&&uc===0)return false;
+    if(rptPriced==='UNPRICED'&&uc>0)return false;
+    return true;
+  });
+}
+function renderReport(){
+  const tbody=document.getElementById('report-tbody'); if(!tbody)return;
+  tbody.innerHTML='';
+  const showImg=document.getElementById('rpt-show-img').checked;
+  const showNotes=document.getElementById('rpt-show-notes').checked;
+  const showSub=document.getElementById('rpt-show-subtotals').checked;
+  const items=getRptItems();
+  document.getElementById('rpt-count').textContent=items.length+' item'+(items.length!==1?'s':'');
+  if(items.length===0){tbody.innerHTML='<tr class="no-data-row"><td colspan="10">No items match the selected filters.</td></tr>';return;}
+  const {globalPct,modPcts,itemPcts}=getMarkupPcts();
+  const hasMarkup=globalPct>0||Object.values(modPcts).some(p=>p>0)||Object.values(itemPcts).some(p=>p>0);
+  let grandTotal=0;
+  const modItems={};
+  items.forEach(item=>{if(!modItems[item.mod])modItems[item.mod]=[];modItems[item.mod].push(item);});
+  const mods=getModules();
+  const orderedAbbrs=[...mods.map(m=>m.abbr),...Object.keys(modItems).filter(a=>!mods.find(m=>m.abbr===a))];
+  orderedAbbrs.filter(a=>modItems[a]).forEach(modAbbr=>{
+    const mod=getModByAbbr(modAbbr);
+    const modColor=mod?mod.color:'#6b7280';
+    const modLabel=mod?`${mod.abbr} — ${mod.name}`:modAbbr;
+    let modTotal=0;
+    const gr=document.createElement('tr');gr.className='grp-hdr';gr.innerHTML='<td colspan="10" style="color:'+modColor+'">'+modLabel+'</td>';tbody.appendChild(gr);
+    modItems[modAbbr].forEach(item=>{
+      const uc=getUnitCost(item.id);
+      const effPct=getEffectivePct(item.id,modAbbr,{globalPct,modPcts,itemPcts});
+      const adjUC=uc>0?uc*(1+effPct/100):0;
+      const line=adjUC*item.qty;
+      modTotal+=line;grandTotal+=line;
+      const imgSrc=appData.images&&appData.images[item.id];
+      const notes=(appData.notes&&appData.notes[item.id])||'';
+      const catColor=getCatColor(item.cat);
+      const markupDisplay=uc>0?(effPct>0?'+'+effPct.toFixed(1)+'%':'—'):'—';
+      const markupCls=uc>0&&effPct>0?'rpt-markup-pct':'rpt-markup-pct none';
+      const tr=document.createElement('tr');
+      tr.innerHTML='<td>'+(showImg?(imgSrc?'<img class="rpt-img" src="'+imgSrc+'" alt="">':'<span class="rpt-no-img"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>'):'')+'</td>'+
+        '<td><span class="module-tag" style="background:'+hex2bg(modColor,.12)+';color:'+modColor+';border:1px solid '+hex2bg(modColor,.3)+'">'+modAbbr+'</span></td>'+
+        '<td class="rpt-code">'+item.id+'</td><td>'+item.desc+'</td>'+
+        '<td><span style="font-size:10px;padding:2px 7px;border-radius:4px;font-weight:500;background:'+catColor+'18;color:'+catColor+';border:1px solid '+catColor+'33">'+item.cat+'</span></td>'+
+        '<td class="rpt-right rpt-mono" style="color:var(--muted)">'+item.qty+'</td>'+
+        '<td class="rpt-right rpt-mono">'+(uc>0?fmtCur(uc,rptCur):'<span style="color:var(--muted)">—</span>')+'</td>'+
+        '<td class="'+markupCls+'">'+markupDisplay+'</td>'+
+        '<td class="rpt-right rpt-mono'+(uc>0?' rpt-accent':'')+'">'+(uc>0?fmtCur(line,rptCur):'—')+'</td>'+
+        '<td style="font-size:11px;color:var(--muted);max-width:160px">'+(showNotes?(notes||''):'')+'</td>';
+      tbody.appendChild(tr);
+    });
+    if(showSub){
+      const st=document.createElement('tr');st.className='sub-row';
+      st.innerHTML='<td colspan="7" class="rlbl">'+modLabel+' subtotal</td><td></td><td class="rval" style="text-align:right;color:'+modColor+';font-weight:700">'+(modTotal>0?fmtCur(modTotal,rptCur):'—')+'</td><td></td>';
+      tbody.appendChild(st);
+    }
+  });
+  const gr=document.createElement('tr');gr.className='grand-row';
+  gr.innerHTML='<td colspan="7" style="color:var(--accent)">GRAND TOTAL'+(hasMarkup?' <span style="font-size:10px;font-family:var(--sans);color:var(--muted)">(with markup)</span>':'')+'</td><td></td><td class="rval" style="text-align:right">'+(grandTotal>0?fmtCur(grandTotal,rptCur):'—')+'</td><td></td>';
+  tbody.appendChild(gr);
+}
+
+// ── ITEM EDITOR ───────────────────────────────────────────────
+let editingItemId=null;
+function openItemEditor(itemId){
+  editingItemId=itemId;
+  const items=getEffectiveItems(), item=itemId?items.find(i=>i.id===itemId):null, isNew=!item;
+  document.getElementById('item-editor-title').textContent=isNew?'Add New Item':'Edit Item';
+  document.getElementById('ie-code').value=item?item.id:'';
+  document.getElementById('ie-desc').value=item?item.desc:'';
+  refreshItemEditorModSelect();
+  if(item) document.getElementById('ie-mod').value=item.mod;
+  document.getElementById('ie-qty').value=item?item.qty:1;
+  document.getElementById('ie-cost').value=item?(appData.costs?.[item.id]||''):'';
+  document.getElementById('ie-code').disabled=!!item;
+  document.getElementById('ie-error').textContent='';
+  populateCategorySelects();
+  if(item) document.getElementById('ie-cat').value=item.cat;
+  document.getElementById('item-editor-overlay').classList.add('open');
+}
+function closeItemEditor(){ document.getElementById('item-editor-overlay').classList.remove('open'); editingItemId=null; }
+function saveItemEditor(){
+  const code=document.getElementById('ie-code').value.trim();
+  const desc=document.getElementById('ie-desc').value.trim();
+  const mod=document.getElementById('ie-mod').value;
+  const cat=document.getElementById('ie-cat').value;
+  const qty=parseInt(document.getElementById('ie-qty').value)||1;
+  const cost=parseFloat(document.getElementById('ie-cost').value)||0;
+  const errEl=document.getElementById('ie-error');
+  if(!code){errEl.textContent='Item code is required.';return;}
+  if(!desc){errEl.textContent='Description is required.';return;}
+  if(qty<1){errEl.textContent='Quantity must be at least 1.';return;}
+  const isNew=!editingItemId;
+  const customNewIds=new Set((appData.customNewItems||[]).map(i=>i.id));
+  const allItems=getEffectiveItems();
+  if(isNew){
+    if(allItems.find(i=>i.id===code)){errEl.textContent='Item code already exists.';return;}
+    if(!appData.customNewItems)appData.customNewItems=[];
+    appData.customNewItems.push({id:code,mod,desc,cat,qty});
+    if(cost>0){if(!appData.costs)appData.costs={};appData.costs[code]=cost;}
+  } else {
+    if(customNewIds.has(editingItemId)){
+      const idx=appData.customNewItems.findIndex(i=>i.id===editingItemId);
+      if(idx>=0)appData.customNewItems[idx]={id:editingItemId,mod,desc,cat,qty};
+    } else {
+      if(!appData.customItems)appData.customItems={};
+      appData.customItems[editingItemId]={mod,desc,cat,qty};
+    }
+    if(cost>0){if(!appData.costs)appData.costs={};appData.costs[editingItemId]=cost;}
+  }
+  saveData(); closeItemEditor(); renderAll();
+}
+function deleteCustomItem(itemId){
+  if(!appData.customNewItems)return;
+  appData.customNewItems=appData.customNewItems.filter(i=>i.id!==itemId);
+  if(appData.costs)delete appData.costs[itemId];
+  saveData(); renderAll();
+}
+
+// ── TAB SWITCH ────────────────────────────────────────────────
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  if(name==='report')  { refreshRptCatFilters(); refreshRptModFilters(); renderReport(); }
+  if(name==='markup')  { refreshMarkupModuleCards(); renderMarkupTable(); }
+  if(name==='settings'){ renderModuleGrid(); renderCategoryGrid(); renderSettingsTable(); refreshSettingsModFilters(); }
+}
+
+// ── SETTINGS TABLE ────────────────────────────────────────────
+function filterSettings(mod,btn){ settingsFilterMod=mod; refreshSettingsModFilters(); renderSettingsTable(); }
+
+function renderSettingsTable(){
+  const tbody=document.getElementById('settings-tbody'); if(!tbody)return;
+  tbody.innerHTML='';
+  const q=(document.getElementById('settings-search')?.value||'').toLowerCase().trim();
+  const items=getEffectiveItems();
+  const overrides=appData.customItems||{};
+  const customNewIds=new Set((appData.customNewItems||[]).map(i=>i.id));
+  let shown=0;
+  items.forEach(item=>{
+    if(settingsFilterMod!=='ALL'&&item.mod!==settingsFilterMod)return;
+    if(q&&!(item.desc.toLowerCase().includes(q)||item.id.toLowerCase().includes(q)||item.cat.toLowerCase().includes(q)))return;
+    shown++;
+    const isCustomNew=customNewIds.has(item.id), isEdited=!isCustomNew&&overrides[item.id];
+    const catColor=getCatColor(item.cat);
+    const modColor=getModColor(item.mod);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="module-tag" style="background:${hex2bg(modColor,.12)};color:${modColor};border:1px solid ${hex2bg(modColor,.3)}">${item.mod}</span></td>
+      <td class="code-cell">${item.id}</td>
+      <td>${item.desc}</td>
+      <td><span class="cat-badge" style="background:${catColor}22;color:${catColor};border:1px solid ${catColor}44">${item.cat}</span></td>
+      <td class="right">${item.qty}</td>
+      <td class="center">${isCustomNew?'<span class="custom-badge">Custom</span>':isEdited?'<span class="custom-badge" style="background:var(--accent-light);color:var(--accent);border-color:#93b8f5">Edited</span>':'<span class="orig-badge">Original</span>'}</td>
+      <td class="center">
+        <button class="edit-action-btn" onclick="openItemEditor('${item.id}')">Edit</button>
+        ${isCustomNew?`<button class="del-action-btn" onclick="deleteCustomItem('${item.id}')">Delete</button>`:''}
+      </td>`;
+    tbody.appendChild(tr);
+  });
+  const el=document.getElementById('settings-count'); if(el)el.textContent=q?`${shown} of ${items.length} items`:`${items.length} items`;
+}
+
+// ── MARKUP ────────────────────────────────────────────────────
+function applyMarkups(){
+  // Persist all markup values to appData so they survive tab switches
+  if(!appData.markups) appData.markups = {};
+  const globalEl = document.getElementById('global-markup');
+  appData.markups.global = globalEl ? (parseFloat(globalEl.value)||0) : 0;
+  appData.markups.modules = {};
+  getModules().forEach(m => {
+    const el = document.getElementById('markup-' + m.abbr);
+    appData.markups.modules[m.abbr] = el ? (parseFloat(el.value)||0) : 0;
+  });
+  appData.markups.items = appData.markups.items || {};
+  document.querySelectorAll('.markup-item-input').forEach(inp => {
+    appData.markups.items[inp.dataset.id] = parseFloat(inp.value)||0;
+  });
+  saveData();
+  renderMarkupTable();
+  updateTotals();
+}
+function clearAllMarkups(){
+  if(!appData.markups) appData.markups = {};
+  appData.markups.global = 0;
+  appData.markups.modules = {};
+  appData.markups.items = {};
+  const globalEl = document.getElementById('global-markup');
+  if(globalEl) globalEl.value = '';
+  getModules().forEach(m => {
+    const el = document.getElementById('markup-' + m.abbr);
+    if(el) el.value = '';
+  });
+  document.querySelectorAll('.markup-item-input').forEach(inp => {
+    inp.value = ''; inp.classList.remove('filled');
+  });
+  saveData();
+  renderMarkupTable();
+  updateTotals();
+}
+function renderMarkupTable(){
+  const tbody=document.getElementById('markup-tbody'); if(!tbody)return;
+  tbody.innerHTML='';
+  const items=getEffectiveItems();
+  const mods=getModules();
+  // Read from appData (source of truth), sync DOM inputs to match
+  const mu=appData.markups||{};
+  const globalPct=mu.global||0;
+  const modPcts={};
+  mods.forEach(m=>{modPcts[m.abbr]=(mu.modules&&mu.modules[m.abbr])||0;});
+  const savedItemPcts=mu.items||{};
+  // Sync global and module DOM inputs
+  const gEl=document.getElementById('global-markup'); if(gEl&&gEl!==document.activeElement)gEl.value=globalPct||'';
+  mods.forEach(m=>{const el=document.getElementById('markup-'+m.abbr);if(el&&el!==document.activeElement)el.value=modPcts[m.abbr]||'';});
+  let grandTotal=0;const modTotals={};mods.forEach(m=>modTotals[m.abbr]=0);let lastMod=null;
+  items.forEach(item=>{
+    const uc=getUnitCost(item.id);
+    if(item.mod!==lastMod){
+      const mod=getModByAbbr(item.mod);
+      const label=mod?`${mod.abbr} — ${mod.name}`:item.mod;
+      const modColor=mod?mod.color:'#6b7280';
+      const gr=document.createElement('tr');gr.className='markup-grp-hdr';
+      gr.innerHTML=`<td colspan="8" style="color:${modColor}">${label}</td>`;tbody.appendChild(gr);lastMod=item.mod;
+    }
+    const savedItemPct=savedItemPcts[item.id]||0;
+    const effPct=savedItemPct>0?savedItemPct:(modPcts[item.mod]||0)>0?(modPcts[item.mod]||0):globalPct;
+    const adjUC=uc*(1+effPct/100),lineTotal=adjUC*item.qty;
+    if(uc>0){grandTotal+=lineTotal;if(modTotals[item.mod]!==undefined)modTotals[item.mod]+=lineTotal;else modTotals[item.mod]=lineTotal;}
+    const modColor=getModColor(item.mod);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><span class="module-tag" style="background:${hex2bg(modColor,.1)};color:${modColor};border:1px solid ${hex2bg(modColor,.3)}">${item.mod}</span></td><td class="code-cell">${item.id}</td><td style="max-width:180px;font-size:12px">${item.desc}</td><td class="right">${item.qty}</td><td class="right">${uc>0?fmt(uc):'<span style="color:var(--muted)">—</span>'}</td><td class="right"><div class="markup-input-wrap" style="justify-content:flex-end"><input type="number" class="markup-item-input${savedItemPct>0?' filled':''}" data-id="${item.id}" id="mki-${item.id}" value="${savedItemPct||''}" placeholder="${effPct>0?effPct:'0'}" min="0" max="500" step="0.1" oninput="this.classList.toggle('filled',!!this.value&&parseFloat(this.value)>0);applyMarkups()"><span class="markup-pct-symbol" style="font-size:11px">%</span></div></td><td class="right${uc>0?' markup-adjusted':''}">${uc>0?fmt(adjUC):'<span style="color:var(--muted)">—</span>'}</td><td class="right${uc>0?' markup-adjusted':''}">${uc>0?fmt(lineTotal):'<span style="color:var(--muted)">—</span>'}</td>`;
+    tbody.appendChild(tr);
+  });
+  mods.forEach(m=>{const el=document.getElementById('mktot-'+m.abbr);if(el)el.textContent=(modTotals[m.abbr]||0)>0?fmt(modTotals[m.abbr]):'—';});
+  const gtEl=document.getElementById('markup-grand-total');if(gtEl)gtEl.textContent=grandTotal>0?fmt(grandTotal):'—';
+}
+
+// ── PDF ───────────────────────────────────────────────────────
+function exportPDF(){
+  const showImg=document.getElementById('rpt-show-img').checked;
+  const showNotes=document.getElementById('rpt-show-notes').checked;
+  const showSub=document.getElementById('rpt-show-subtotals').checked;
+  const items=getRptItems();
+  const mods=getModules();
+  const now=new Date().toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'});
+  const {globalPct,modPcts,itemPcts}=getMarkupPcts();
+  const hasMarkup=globalPct>0||Object.values(modPcts).some(p=>p>0)||Object.values(itemPcts).some(p=>p>0);
+  const totals={};mods.forEach(m=>totals[m.abbr]=0);
+  getEffectiveItems().forEach(i=>{
+    const uc=getUnitCost(i.id);
+    const effPct=getEffectivePct(i.id,i.mod,{globalPct,modPcts,itemPcts});
+    const adjUC=uc*(1+effPct/100);
+    if(totals[i.mod]!==undefined)totals[i.mod]+=adjUC*i.qty; else totals[i.mod]=adjUC*i.qty;
+  });
+  const grandTotal=Object.values(totals).reduce((a,b)=>a+b,0);
+  let modItems={};items.forEach(item=>{if(!modItems[item.mod])modItems[item.mod]=[];modItems[item.mod].push(item);});
+  const orderedAbbrs=[...mods.map(m=>m.abbr),...Object.keys(modItems).filter(a=>!mods.find(m=>m.abbr===a))];
+  let filterDesc=[];
+  if(rptMod!=='ALL')filterDesc.push('Module: '+rptMod);
+  if(rptCat!=='ALL')filterDesc.push('Category: '+rptCat);
+  if(rptPriced!=='ALL')filterDesc.push(rptPriced==='PRICED'?'Priced only':'Unpriced only');
+  const filterStr=filterDesc.length?filterDesc.join(' · '):'All modules · All categories';
+  const colCount=(showImg?1:0)+7+(showNotes?1:0);
+  let rows='',pdfGrand=0;
+  orderedAbbrs.filter(a=>modItems[a]).forEach(modAbbr=>{
+    const mod=getModByAbbr(modAbbr);
+    const modLabel=mod?`${mod.abbr} — ${mod.name}`:modAbbr;
+    rows+='<tr class="pdf-grp"><td colspan="'+colCount+'">'+modLabel+'</td></tr>';
+    let modTot=0;
+    modItems[modAbbr].forEach(item=>{
+      const uc=getUnitCost(item.id);
+      const effPct=getEffectivePct(item.id,modAbbr,{globalPct,modPcts,itemPcts});
+      const adjUC=uc>0?uc*(1+effPct/100):0;
+      const line=adjUC*item.qty;
+      modTot+=line;pdfGrand+=line;
+      const imgSrc=appData.images&&appData.images[item.id];
+      const notes=(appData.notes&&appData.notes[item.id])||'';
+      const markupDisplay=uc>0&&effPct>0?'+'+effPct.toFixed(1)+'%':'—';
+      rows+='<tr>'+(showImg?'<td>'+(imgSrc?'<img class="pdf-img" src="'+imgSrc+'">':'<span class="pdf-no-img"></span>')+'</td>':'')+'<td style="font-weight:700;font-size:9px">'+modAbbr+'</td>'+'<td class="mono muted">'+item.id+'</td>'+'<td>'+item.desc+'</td>'+'<td>'+item.cat+'</td>'+'<td class="r mono">'+item.qty+'</td>'+'<td class="r mono">'+(uc>0?fmtCur(uc,rptCur):'—')+'</td>'+'<td class="r mono pdf-markup-pct">'+markupDisplay+'</td>'+'<td class="r mono">'+(uc>0?fmtCur(line,rptCur):'—')+'</td>'+(showNotes?'<td style="font-size:9px;color:#6b7280">'+notes+'</td>':'')+'</tr>';
+    });
+    if(showSub)rows+='<tr class="pdf-sub"><td colspan="'+(colCount-2)+'" style="color:#374151">'+modLabel+' Subtotal</td><td></td><td class="r mono">'+(modTot>0?fmtCur(modTot,rptCur):'—')+'</td>'+(showNotes?'<td></td>':'')+'</tr>';
+  });
+  rows+='<tr class="pdf-grand"><td colspan="'+(colCount-1)+'" style="color:#1a4fad">GRAND TOTAL'+(hasMarkup?' (incl. markup)':'')+'  — '+items.length+' items · '+filterStr+'</td><td class="r mono">'+(pdfGrand>0?fmtCur(pdfGrand,rptCur):'—')+'</td></tr>';
+  const summaryCards=`<div class="pdf-sum-card"><div class="pdf-sum-lbl">Grand Total${hasMarkup?' (w/ markup)':''}</div><div class="pdf-sum-val" style="color:#1a4fad">${fmtCur(grandTotal,rptCur)}</div></div>`
+    +mods.filter(m=>(totals[m.abbr]||0)>0).map(m=>`<div class="pdf-sum-card"><div class="pdf-sum-lbl">${m.abbr} — ${m.name}</div><div class="pdf-sum-val" style="color:${m.color}">${fmtCur(totals[m.abbr],rptCur)}</div></div>`).join('');
+  const html=`<div class="pdf-page"><div class="pdf-header"><div><div class="pdf-h-title">GWO BST — Equipment Cost Estimate</div><div class="pdf-h-sub">Global Wind Organisation Basic Safety Training</div></div><div class="pdf-h-meta"><div>Generated: ${now}</div><div>Currency: ${rptCur==='PHP'?'Philippine Peso (₱)':'US Dollar ($)'}</div><div>Filter: ${filterStr}</div>${hasMarkup?'<div style="color:#b45309;font-weight:700">Markup applied</div>':''}</div></div><div class="pdf-summary-grid">${summaryCards}</div><table class="pdf-table"><thead><tr>${showImg?'<th style="width:36px">Img</th>':''}<th>Mod</th><th>Code</th><th>Description</th><th>Category</th><th class="r">Qty</th><th class="r">Unit Cost</th><th class="r">Markup %</th><th class="r">Line Total</th>${showNotes?'<th>Notes</th>':''}</tr></thead><tbody>${rows}</tbody></table><div class="pdf-footer"><span>GWO BST Equipment Cost Estimator</span><span>${items.length} items · Exported ${now}</span></div></div>`;
+  document.getElementById('print-area-wrapper').innerHTML=html;
+  setTimeout(()=>window.print(),150);
+}
+
+// ── REALTIME ───────────────────────────────────────────────────
+supabase.channel('gwo-realtime')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'gwo_items' }, payload => {
+    if (payload.eventType === 'DELETE') {
+      const id = payload.old?.id; if (!id) return;
+      delete appData.costs[id]; delete appData.notes[id];
+    } else {
+      const r = payload.new; if (!r?.id) return;
+      if (r.cost  != null) appData.costs[r.id]  = r.cost;
+      if (r.notes != null) appData.notes[r.id]  = r.notes;
+    }
+    updateTotals(); renderTable();
+  })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'gwo_images' }, payload => {
+    if (payload.eventType === 'DELETE') {
+      const id = payload.old?.id; if (!id) return;
+      delete appData.images[id]; updateThumb(id);
+    } else {
+      const r = payload.new; if (!r?.id) return;
+      if (r.data) { if (!appData.images) appData.images = {}; appData.images[r.id] = r.data; updateThumb(r.id); }
+    }
+  })
+  .subscribe(status => {
+    const dot = document.getElementById('supa-status-dot');
+    const lbl = document.getElementById('supa-status-lbl');
+    if (!dot || !lbl) return;
+    if (status === 'SUBSCRIBED') {
+      dot.style.background = '#15803d'; lbl.textContent = 'Supabase live';
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      dot.style.background = '#b91c1c'; lbl.textContent = 'Supabase offline';
+    } else {
+      dot.style.background = '#b45309'; lbl.textContent = 'Connecting…';
+    }
+  });
+
+// ── KEYBOARD ──────────────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ closeModalDirect(); closeConfirm(); closeModuleEditor(); }
+});
+
+// ── RENDER ALL ────────────────────────────────────────────────
+function renderAll(){
+  renderTable(); updateTotals(); updateStorageBar();
+  renderModuleGrid(); renderCategoryGrid(); renderSettingsTable();
+  populateCategorySelects(); refreshRptCatFilters();
+  refreshAllModuleUI();
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+(async()=>{
+  await loadData();
+  refreshAllModuleUI();
+  populateCategorySelects();
+  refreshRptCatFilters();
+  renderModuleGrid();
+  renderCategoryGrid();
+  renderSettingsTable();
+  renderTable();
+  updateTotals();
+  updateStorageBar();
+})();
+
+</script>
+</body>
+</html>
